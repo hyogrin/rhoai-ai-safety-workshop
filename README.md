@@ -1,1 +1,1 @@
-# rhoai-ai-safety-lab
+# rhoai-ai-safety-workshop
