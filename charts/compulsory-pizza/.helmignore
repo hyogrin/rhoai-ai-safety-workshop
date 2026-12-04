@@ -1,0 +1,11 @@
+app/__pycache__/
+.DS_Store
+.env
+.env.*
+.kube/
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+tls.key
+values.local.yaml
+compulsory-pizza-*.tgz

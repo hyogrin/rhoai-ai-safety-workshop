@@ -1,0 +1,6 @@
+apiVersion: v2
+name: compulsory-pizza
+description: Mock menu and checkout services for the OpenShell policy workshop
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

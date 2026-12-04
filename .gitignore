@@ -151,6 +151,8 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
 .venv
 env/
@@ -221,3 +223,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Downloaded OpenShell CLI and executed notebook copies
+.workshop/
+
+# Local OpenShift and gateway credentials
+.kube/
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+tls.key
+
+# Local Helm overrides and packaged workshop chart
+values.local.yaml
+compulsory-pizza-*.tgz
+
+# macOS filesystem metadata
+.DS_Store
