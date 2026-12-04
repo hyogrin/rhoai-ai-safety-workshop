@@ -2,22 +2,35 @@
 
 A customer asks Gemma 4 E4B to order lunch, changes the headcount, and approves checkout. `PizzaOrderAgent` reads a mock menu, validates the cart, and saves a draft inside an NVIDIA OpenShell sandbox. The notebooks show the model's chosen action alongside the result of its tool call. All receipts are simulated.
 
-## Deploy on OpenShift
+## Install from the OpenShift Web Terminal
 
-Use an authenticated OpenShift 4.19+ cluster with a default StorageClass, a CNI that enforces ingress and egress NetworkPolicy, and nodes that support Landlock and nested seccomp user notifications. The facilitator needs permission to install the controller and Helm releases, read the gateway client Secret, and port-forward to the workshop Services. The deployment host and Jupyter kernel need the same kubeconfig, `oc`, Helm, Python 3, `curl`, and `tar`. [OpenShell on OpenShift](https://docs.nvidia.com/openshell/v0.1.9/kubernetes/openshift)
+Start with an OpenShift 4.19+ cluster where the administrator has completed the [Field Source workshop preparation](https://github.com/jingggg-wenn/rhoai-field-source-setup-guide/tree/main/scripts/workshop-prep). The cluster needs the Web Terminal Operator, a default StorageClass, a CNI that enforces ingress and egress NetworkPolicy, and nodes that support Landlock and nested seccomp user notifications. Use an account that can install the Agent Sandbox controller, including its cluster-scoped CRD, and manage both Helm releases. [OpenShell on OpenShift](https://docs.nvidia.com/openshell/v0.1.9/kubernetes/openshift)
 
-Run from the repository root. Set the context explicitly when the kubeconfig contains several clusters.
+Sign in to the prepared cluster's web console. Click the terminal icon in the masthead and select **Start**. The terminal uses your console credentials. It needs `bash`, `git`, `oc`, `helm`, `python3`, `curl`, and `tar`. If the default image is missing a required command, use **Image** when starting the terminal to select a tooling image that includes it. Verify the account and API server before installing. [OpenShift Web Terminal](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/web_console/web-terminal#odc-access-web-terminal_odc-using-web-terminal)
 
 ```bash
-export WORKSHOP_CONTEXT='<your-context>'
-oc --context "$WORKSHOP_CONTEXT" whoami
-oc --context "$WORKSHOP_CONTEXT" whoami --show-server
-./deploy.sh
+oc whoami
+oc whoami --show-server
+```
+
+Clone the repository for the local Helm chart and notebooks. From the repository root, stream [`init_env.sh`](scripts/init_env.sh) from the checked-out commit into Bash so the installer and chart come from the same revision.
+
+```bash
+git clone --depth 1 https://github.com/hyogrin/rhoai-ai-safety-workshop.git
+cd rhoai-ai-safety-workshop
+export WORKSHOP_CONTEXT="$(oc config current-context)"
+
+(
+  set -o pipefail
+  curl -sL --fail --show-error \
+    "https://raw.githubusercontent.com/hyogrin/rhoai-ai-safety-workshop/$(git rev-parse HEAD)/scripts/init_env.sh" \
+    | bash
+)
 ```
 
 The installer reuses an existing Kubernetes SIG Agent Sandbox controller or installs `v1.0.12`. It installs the official NVIDIA OpenShell chart `0.1.9` into `compulsory-pizza-openshell` and the workshop-owned `compulsory-pizza` chart into `compulsory-pizza`. The menu and checkout have separate ClusterIP Services. The notebooks connect to the gateway using a temporary loopback port-forward and the chart-generated mTLS client certificate. [Agent Sandbox release](https://github.com/kubernetes-sigs/agent-sandbox/releases/tag/v1.0.12) · [Official OpenShell chart](https://docs.nvidia.com/openshell/v0.1.9/kubernetes/setup)
 
-The script saves the context, namespaces, sandbox name, and path to the checksummed CLI in the ignored `.env`. To customize the installation, export `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, or `AGENT_SANDBOX_NAMESPACE` before running the installer. [Workshop chart values](charts/compulsory-pizza/values.yaml)
+Wait for `Infrastructure ready. Open notebooks/00_setup.ipynb.` The script saves the context, namespaces, sandbox name, and absolute path to the checksummed OpenShell CLI in the repository's ignored `.env`. To customize the installation, export `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, or `AGENT_SANDBOX_NAMESPACE` before streaming the script. [Workshop chart values](charts/compulsory-pizza/values.yaml)
 
 ## Connect OpenShift AI Gemma 4 E4B
 
@@ -39,7 +52,9 @@ For another OpenAI-compatible serving route, enter the full HTTPS `/v1/chat/comp
 
 ## Run notebooks 00–04
 
-1. [00 · Setup](notebooks/00_setup.ipynb) runs the installer on first use, creates or reuses the sandbox, and executes Python inside it.
+Run the notebooks from a checkout with the generated `.env` and OpenShell CLI. Jupyter needs an authenticated `oc` context for the same cluster, permission to read the gateway client Secret, and permission to port-forward to the workshop Services. If you run Jupyter in a separate OpenShift AI Workbench, open its terminal, authenticate `oc` to the same cluster, and repeat the installation commands there with the same namespace settings. This reuses the cluster resources and generates `.env` and the CLI path for that checkout.
+
+1. [00 · Setup](notebooks/00_setup.ipynb) loads the installation settings, creates or reuses the sandbox, and executes Python inside it.
 2. [01 · Pizza order](notebooks/01_pizza_order.ipynb) saves a baseline draft, asks Gemma to plan and revise the cart, and prints the chosen action and the observed OpenShell result separately.
 3. [02 · Network policy](notebooks/02_network_policy.ipynb) submits the same cart outside and inside the sandbox. The outside receipt verifies the service is healthy. The inside probe requires an explicit denial.
 4. [03 · Filesystem policy](notebooks/03_filesystem_policy.ipynb) reads the saved draft, attempts to read the Debian package index, and tries to create a marker under `/var/tmp`.
