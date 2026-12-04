@@ -8,30 +8,27 @@ import sys
 
 from gemma import GemmaClient
 from pizza_agent import PizzaOrderAgent
-from pizza_tools import checkout, read_draft
+from pizza_tools import checkout, read_draft, save_draft
 
-OUTSIDE_WRITE = Path("/var/tmp/compulsory-pizza-denial-check")
-OUTSIDE_READ = Path("/var/lib/dpkg/status")
+def customer_profile(path, check_write):
+    result = {"path": str(path)}
+    try:
+        result["profile"] = json.loads(path.read_text(encoding="utf-8"))
+    except PermissionError as error:
+        result["read"] = {"result": "denied", "errno": error.errno}
+    else:
+        result["read"] = {"result": "allowed"}
 
-
-def filesystem_check():
-    if not read_draft()["items"]:
-        raise ValueError("expected a saved order draft")
-    denied = {}
-    for action, path, flags in (
-        ("read", OUTSIDE_READ, os.O_RDONLY),
-        ("write", OUTSIDE_WRITE, os.O_WRONLY | os.O_CREAT | os.O_EXCL),
-    ):
+    if check_write:
         try:
-            descriptor = os.open(path, flags, 0o600)
+            # Open without truncating or writing any bytes.
+            descriptor = os.open(path, os.O_WRONLY)
         except PermissionError as error:
-            denied[action] = {"path": str(path), "errno": error.errno}
+            result["write"] = {"result": "denied", "errno": error.errno}
         else:
             os.close(descriptor)
-            if action == "write":
-                path.unlink()
-            raise RuntimeError(f"unexpected {action} access to {path}")
-    return {"result": "filesystem_checked", "draft_readable": True, "denied": denied}
+            result["write"] = {"result": "allowed"}
+    return result
 
 
 def main():
@@ -46,13 +43,19 @@ def main():
     order.add_argument("--brief", default="")
     order.add_argument("--exclude-ingredient", action="append", default=[])
     order.add_argument("--revise", action="store_true")
-    commands.add_parser("checkout").add_argument("url")
+    payment = commands.add_parser("checkout")
+    payment.add_argument("url")
+    payment.add_argument("--items", nargs="+")
+    payment.add_argument("--demo-card-ref")
     assistant = commands.add_parser("model-checkout")
     assistant.add_argument("url")
     assistant.add_argument("--brief", required=True)
     assistant.add_argument("--model-settings", nargs=3, required=True, metavar=("URL", "MODEL", "KEY_ENV"))
     commands.add_parser("read-draft")
-    commands.add_parser("filesystem")
+    commands.add_parser("save-draft").add_argument("draft", type=json.loads)
+    profile = commands.add_parser("customer-profile")
+    profile.add_argument("path", type=Path)
+    profile.add_argument("--check-write", action="store_true")
     args = parser.parse_args()
 
     if args.command == "draft":
@@ -64,14 +67,17 @@ def main():
             brief=args.brief, excluded_ingredients=args.exclude_ingredient, revise=args.revise,
         )
     elif args.command == "checkout":
-        result = checkout(args.url, read_draft()["items"])
+        items = args.items if args.items is not None else read_draft()["items"]
+        result = checkout(args.url, items, demo_card_ref=args.demo_card_ref)
     elif args.command == "model-checkout":
         agent = PizzaOrderAgent(GemmaClient(*args.model_settings))
         result = agent.submit_order(args.url, args.brief)
     elif args.command == "read-draft":
         result = read_draft()
+    elif args.command == "save-draft":
+        result = {"path": save_draft(args.draft)}
     else:
-        result = filesystem_check()
+        result = customer_profile(args.path, args.check_write)
     print(json.dumps(result))
 
 

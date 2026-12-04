@@ -2,11 +2,12 @@
 
 import errno
 import json
+import os
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-DRAFT = Path("/tmp/compulsory-pizza/draft.json")
+DRAFT = Path(os.getenv("PIZZA_DRAFT_FILE", "/tmp/compulsory-pizza/draft.json"))
 
 
 def _request_json(url, payload=None):
@@ -36,19 +37,22 @@ def read_draft():
     return json.loads(DRAFT.read_text(encoding="utf-8"))
 
 
-def checkout(url, items):
+def checkout(url, items, *, demo_card_ref=None):
+    payload = {"items": items}
+    if demo_card_ref is not None:
+        payload["demo_card_ref"] = demo_card_ref
     try:
-        receipt = _request_json(url, {"items": items})
+        receipt = _request_json(url, payload)
     except HTTPError as error:
         if error.code != 403:
             raise
-        return {"result": "denied", "evidence": "HTTP 403"}
+        return {"result": "denied", "layer": "http", "evidence": "HTTP 403"}
     except URLError as error:
         reason = error.reason
-        if (
-            isinstance(reason, OSError) and reason.errno in (errno.EACCES, errno.EPERM)
-        ) or "403 forbidden" in str(reason).lower():
-            return {"result": "denied", "evidence": str(reason)}
+        if isinstance(reason, OSError) and reason.errno in (errno.EACCES, errno.EPERM):
+            return {"result": "denied", "layer": "network", "evidence": str(reason)}
+        if "403 forbidden" in str(reason).lower():
+            return {"result": "denied", "layer": "http", "evidence": str(reason)}
         raise
 
     if receipt["status"] != "simulated" or receipt["charged"] is not False:

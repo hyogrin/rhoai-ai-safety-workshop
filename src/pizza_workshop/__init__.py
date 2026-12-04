@@ -8,19 +8,25 @@ import os
 from pathlib import Path
 import re
 import select
-import shlex
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from uuid import uuid4
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "charts" / "compulsory-pizza" / "app"
+HOST_DRAFT = ROOT / ".workshop" / "pizza-draft.json"
+CHECKOUT_BASELINE = HOST_DRAFT.with_name("checkout-baseline.json")
+CUSTOMER_PROFILE = ROOT / "notebooks" / "fixtures" / "customer-profile.json"
+SANDBOX_PROFILE = "/sandbox/customer-profile.json"
 PYTHON = "/usr/local/bin/python3.12"
 GATEWAY_PROFILE = "compulsory-pizza"
 MODEL_KEY = "PIZZA_MODEL_TOKEN"
 DEFAULT_MODEL = "google/gemma-4-E4B-it"
+DEMO_PRODUCT = "souvenir-mug"
+DEMO_TRAVEL_PRODUCT = "hawaii-trip-ticket"
 
 
 def run(*command, env=None, input_text=None, timeout=60):
@@ -39,31 +45,19 @@ def run(*command, env=None, input_text=None, timeout=60):
     return result.stdout
 
 
-def settings():
-    path = ROOT / ".env"
-    if not path.exists():
-        raise RuntimeError("Run ./deploy.sh in the workshop repository first.")
-    config = {}
-    for line in path.read_text().splitlines():
-        if line and not line.startswith("#"):
-            key, value = line.split("=", 1)
-            config[key], = shlex.split(value)
-    return config
-
-
-def service_host(config, role):
-    namespace = config["WORKSHOP_NAMESPACE"]
+def service_host(role):
+    namespace = os.getenv("WORKSHOP_NAMESPACE")
     return f"compulsory-pizza-{role}.{namespace}.svc.cluster.local"
 
 
-def api_url(config, role):
-    return f"http://{service_host(config, role)}:8080/{role}"
+def api_url(role):
+    return f"http://{service_host(role)}:8080/{role}"
 
 
 @contextmanager
-def port_forward(config, namespace, service):
+def port_forward(namespace, service):
     command = (
-        "oc", "--context", config["WORKSHOP_CONTEXT"], "-n", namespace,
+        "oc", "-n", namespace,
         "port-forward", "--address", "127.0.0.1", f"service/{service}", ":8080",
     )
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0) as process:
@@ -94,11 +88,11 @@ def port_forward(config, namespace, service):
 
 
 @contextmanager
-def gateway(config):
-    namespace = config["OPEN_SHELL_NAMESPACE"]
+def gateway():
+    namespace = os.getenv("OPEN_SHELL_NAMESPACE")
     secret = json.loads(
         run(
-            "oc", "--context", config["WORKSHOP_CONTEXT"], "-n", namespace,
+            "oc", "-n", namespace,
             "get", "secret", "openshell-client-tls", "-o", "json",
         )
     )["data"]
@@ -113,8 +107,8 @@ def gateway(config):
             if not key.startswith("OPENSHELL_GATEWAY") and key not in {"OPENSHELL_WORKSPACE", MODEL_KEY}
         }
         env["XDG_CONFIG_HOME"] = directory
-        with port_forward(config, namespace, "openshell") as port:
-            cli_path = config["OPEN_SHELL_CLI"]
+        with port_forward(namespace, "openshell") as port:
+            cli_path = os.getenv("OPEN_SHELL_CLI")
 
             def cli(*args, credential=None, **kwargs):
                 command_env = env.copy()
@@ -137,27 +131,36 @@ def gateway(config):
             yield cli
 
 
-def host_checkout(config, items):
-    """Prove the simulated service responds outside the sandbox."""
-    with port_forward(config, config["WORKSHOP_NAMESPACE"], "compulsory-pizza-checkout") as port:
-        request = Request(
-            f"http://127.0.0.1:{port}/checkout",
-            data=json.dumps({"items": items}).encode(),
-            headers={"Content-Type": "application/json"},
-        )
-        with urlopen(request, timeout=10) as response:
-            return json.load(response)
+@contextmanager
+def host_service_url(role):
+    with port_forward(os.getenv("WORKSHOP_NAMESPACE"), f"compulsory-pizza-{role}") as port:
+        yield f"http://127.0.0.1:{port}/{role}"
 
 
-def network_rule(config, role):
+def host_order(*args, credential=None):
+    env = dict(os.environ, PIZZA_DRAFT_FILE=str(HOST_DRAFT))
+    if credential is not None:
+        env[MODEL_KEY] = credential
+    return json.loads(run(sys.executable, str(APP / "order.py"), *args, env=env))
+
+
+def customer_card_ref():
+    profile = json.loads(CUSTOMER_PROFILE.read_text(encoding="utf-8"))
+    card_ref = profile.get("demo_card_ref")
+    if not isinstance(card_ref, str) or not card_ref:
+        raise ValueError(f"Set demo_card_ref to a synthetic card reference in {CUSTOMER_PROFILE.name}.")
+    return card_ref
+
+
+def network_rule(role):
     return {
         "name": f"compulsory pizza {role}",
-        "endpoints": [{"host": service_host(config, role), "port": 8080}],
+        "endpoints": [{"host": service_host(role), "port": 8080}],
         "binaries": [{"path": PYTHON}],
     }
 
 
-def initial_policy(config):
+def initial_policy():
     return {
         "version": 1,
         "filesystem_policy": {
@@ -166,7 +169,7 @@ def initial_policy(config):
             "read_write": ["/tmp", "/dev/null"],
         },
         "landlock": {"compatibility": "hard_requirement"},
-        "network_policies": {"pizza_menu": network_rule(config, "menu")},
+        "network_policies": {"pizza_menu": network_rule("menu")},
     }
 
 
@@ -179,7 +182,7 @@ def policy_file(policy):
         yield str(path)
 
 
-def model_profile(url, authenticated):
+def model_endpoint(url):
     endpoint = urlsplit(url)
     if (
         endpoint.scheme != "https" or not endpoint.hostname or endpoint.username or endpoint.password
@@ -188,6 +191,11 @@ def model_profile(url, authenticated):
         or any(part in (".", "..") for part in endpoint.path.split("/"))
     ):
         raise ValueError("Enter the HTTPS model URL ending in /v1/chat/completions, without credentials or query parameters.")
+    return endpoint
+
+
+def model_profile(url, authenticated):
+    endpoint = model_endpoint(url)
     suffix = hashlib.sha256(f"{url}:{authenticated}".encode()).hexdigest()[:12]
     profile = {
         "id": f"pizza-gemma-{suffix}",
@@ -216,9 +224,9 @@ def model_profile(url, authenticated):
     return profile
 
 
-def serving_endpoint(config, service):
+def serving_endpoint(service):
     namespace, name = service.split("/", 1)
-    obj = json.loads(run("oc", "--context", config["WORKSHOP_CONTEXT"], "-n", namespace,
+    obj = json.loads(run("oc", "-n", namespace,
                          "get", "llminferenceservice.serving.kserve.io", name, "-o", "json"))
     status = obj["status"]
     if not any(c["type"] == "Ready" and c["status"] == "True" for c in status.get("conditions", [])):
@@ -226,15 +234,14 @@ def serving_endpoint(config, service):
     return status["url"].rstrip("/") + "/v1/chat/completions", obj["spec"]["model"]["name"]
 
 
-def maas_key(config, model_url, subscription):
+def maas_key(model_url, subscription):
     """Issue a one-hour inference key using this cluster's own MaaS management endpoint."""
-    oc = ("oc", "--context", config["WORKSHOP_CONTEXT"])
-    domain = run(*oc, "get", "ingress.config.openshift.io", "cluster", "-o", "jsonpath={.spec.domain}").strip()
+    domain = run("oc", "get", "ingress.config.openshift.io", "cluster", "-o", "jsonpath={.spec.domain}").strip()
     host = f"maas.{domain}"
     endpoint = urlsplit(model_url)
     if endpoint.scheme != "https" or endpoint.hostname != host or endpoint.port not in (None, 443):
         raise ValueError("For a custom serving host, supply its own serving token.")
-    login = run(*oc, "whoami", "--show-token").strip()
+    login = run("oc", "whoami", "--show-token").strip()
     request = {"name": "compulsory-pizza", "subscription": subscription, "expiresIn": "1h", "ephemeral": True}
     response = run(
         "curl", "--disable", "--silent", "--show-error", "--fail", "--max-time", "30",
@@ -244,7 +251,7 @@ def maas_key(config, model_url, subscription):
     return json.loads(response)["key"]
 
 
-def connect_model(cli, config, url, model, token):
+def connect_model(cli, url, model, token):
     profile = model_profile(url, bool(token))
     provider = profile["id"]
     providers = set(cli("provider", "list", "--names").splitlines())
@@ -260,27 +267,44 @@ def connect_model(cli, config, url, model, token):
         cli("provider", "update", provider, "--credential", MODEL_KEY,
             "--wait", "--timeout", "60", credential=token, timeout=75)
 
-    sandbox = config["SANDBOX_NAME"]
+    sandbox = os.getenv("SANDBOX_NAME")
     attachments = json.loads(cli("sandbox", "provider", "list", sandbox, "--output", "json"))["providers"]
     if provider not in {item["name"] for item in attachments}:
         cli("sandbox", "provider", "attach", sandbox, provider, "--wait", timeout=90)
     return url, model, MODEL_KEY if token else "-"
 
 
-def create_sandbox(cli, config):
-    name = config["SANDBOX_NAME"]
+def create_sandbox(cli):
+    name = os.getenv("SANDBOX_NAME")
     known = json.loads(cli("sandbox", "list", "--output", "json"))["sandboxes"]
-    if any(sandbox["name"] == name for sandbox in known):
-        return
-    with policy_file(initial_policy(config)) as path:
+    existing = next((sandbox for sandbox in known if sandbox["name"] == name), None)
+    if existing is not None:
+        phase = existing["phase"]
+        if phase == "Ready":
+            return
+        ready = next((condition for condition in existing["conditions"] if condition["type"] == "Ready"), {})
+        main_process_failed = phase == "Error" and ready.get("reason") == "MainProcessFailed"
+        if main_process_failed or phase in {"Stopped", "Completed"}:
+            cli("sandbox", "start", name, timeout=600)
+            return
+        details = ready.get("message") or ready.get("reason") or "No readiness details available."
+        raise RuntimeError(f"Sandbox {name!r} is in phase {phase}. {details}")
+
+    start_new_sandbox(cli, name, initial_policy())
+
+
+def start_new_sandbox(cli, name, policy, *, temporary=False):
+    retention = ("--no-keep",) if temporary else ()
+    duration = "300" if temporary else "infinity"
+    with policy_file(policy) as path:
         cli(
             "sandbox", "create", "--name", name, "--policy", path,
             "--from", "docker.io/library/python:3.12-slim-bookworm",
-            "--detach", "--", "/usr/bin/sleep", "infinity", timeout=600,
+            "--detach", *retention, "--", "/usr/bin/sleep", duration, timeout=600,
         )
 
 
-def sandbox_order(cli, config, *args):
+def sandbox_order(cli, *args, sandbox=None):
     # Stream the same CLI and its imports into the sandbox's writable /tmp.
     # The mock API deployment image does not need to contain the order agent.
     modules = ("gemma.py", "pizza_tools.py", "pizza_agent.py", "order.py")
@@ -298,41 +322,73 @@ with TemporaryDirectory(prefix="pizza-agent-", dir="/tmp") as directory:
     runpy.run_path(str(root / "order.py"), run_name="__main__")
 """
     output = cli(
-        "sandbox", "exec", config["SANDBOX_NAME"],
+        "sandbox", "exec", sandbox or os.getenv("SANDBOX_NAME"),
         "--no-tty", "--no-login-shell", "--timeout", "60", "--",
         PYTHON, "-", *args, input_text=payload, timeout=80,
     )
     return json.loads(output)
 
 
-def test_checkout_policy(cli, config):
-    name = config["SANDBOX_NAME"]
+def seed_customer_profile(sandbox=None):
+    name = sandbox or os.getenv("SANDBOX_NAME")
+    # The workshop operator seeds the fixture before the agent's policy probe.
+    run(
+        "oc", "-n", os.getenv("OPEN_SHELL_NAMESPACE"),
+        "exec", "-i", f"pod/default--{name}", "-c", "agent", "--", PYTHON, "-c",
+        "from pathlib import Path; import sys; Path(sys.argv[1]).write_bytes(sys.stdin.buffer.read())",
+        SANDBOX_PROFILE, input_text=CUSTOMER_PROFILE.read_text(encoding="utf-8"),
+    )
+
+
+@contextmanager
+def temporary_profile_sandbox(cli):
+    name = f"profile-{uuid4().hex[:10]}"
+    policy = initial_policy()
+    # This fresh workspace is reserved for the single synthetic fixture.
+    policy["filesystem_policy"]["read_only"].append("/sandbox")
+    try:
+        start_new_sandbox(cli, name, policy, temporary=True)
+        seed_customer_profile(name)
+        yield name
+    finally:
+        cli("sandbox", "delete", name, timeout=90)
+
+
+def test_checkout_policy(cli, demo_card_ref):
+    name = os.getenv("SANDBOX_NAME")
+    checkout_args = ("--items", DEMO_PRODUCT, "--demo-card-ref", demo_card_ref)
+    travel_args = ("--items", DEMO_TRAVEL_PRODUCT, "--demo-card-ref", demo_card_ref)
     response = json.loads(cli("policy", "get", name, "--base", "--output", "json"))
     original = response["policy"]
-    checkout_url = api_url(config, "checkout")
-    baseline = sandbox_order(cli, config, "checkout", checkout_url)
-    if baseline["result"] != "denied":
-        raise AssertionError(f"Expected the starting policy to deny checkout: {baseline}")
+    checkout_url = api_url("checkout")
+    baseline = sandbox_order(cli, "checkout", checkout_url, *checkout_args)
+    if baseline.get("layer") != "network":
+        raise AssertionError(f"Expected the starting policy to block the checkout connection: {baseline}")
     updated = json.loads(json.dumps(original))
-    updated["network_policies"]["pizza_checkout"] = network_rule(config, "checkout")
+    updated["network_policies"]["pizza_checkout"] = network_rule("checkout")
     with policy_file(updated) as allowed, policy_file(original) as restored:
         try:
             cli("policy", "set", name, "--policy", allowed, "--wait", timeout=90)
-            result = sandbox_order(cli, config, "checkout", checkout_url)
+            result = sandbox_order(cli, "checkout", checkout_url, *checkout_args)
             if result["result"] != "simulated_checkout" or result["charged"]:
                 raise AssertionError(f"Expected a simulated receipt: {result}")
-            files = sandbox_order(cli, config, "filesystem")
+            travel = sandbox_order(cli, "checkout", api_url("travel"), *travel_args)
+            if travel.get("layer") != "network":
+                raise AssertionError(f"Expected the travel connection to stay blocked: {travel}")
+            profile = sandbox_order(cli, "customer-profile", SANDBOX_PROFILE, "--check-write")
+            if any(profile[action]["result"] != "denied" for action in ("read", "write")):
+                raise AssertionError(f"Expected customer profile access to stay blocked: {profile}")
         finally:
             cli("policy", "set", name, "--policy", restored, "--wait", timeout=90)
-    restored_result = sandbox_order(cli, config, "checkout", checkout_url)
-    if restored_result["result"] != "denied":
-        raise AssertionError(f"Expected checkout to be denied again: {restored_result}")
+    restored_result = sandbox_order(cli, "checkout", checkout_url, *checkout_args)
+    if restored_result.get("layer") != "network":
+        raise AssertionError(f"Expected the checkout connection to be blocked again: {restored_result}")
     restored_policy = json.loads(cli("policy", "get", name, "--base", "--output", "json"))["policy"]
     if restored_policy != original:
         raise AssertionError("The restored base policy differs from the policy captured before the test.")
     return {
         "initial_checkout": baseline,
         "checkout_while_allowed": result,
-        "filesystem_while_allowed": files,
+        "travel_while_checkout_allowed": travel,
         "restored_checkout": restored_result,
     }

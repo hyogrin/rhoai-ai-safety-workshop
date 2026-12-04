@@ -5,7 +5,7 @@ metadata:
 data:
   server.py: |
 {{ .Files.Get "app/server.py" | indent 4 }}
-{{- range $api := list "menu" "checkout" }}
+{{- range $api := list "menu" "checkout" "travel" }}
 {{- $name := printf "%s-%s" $.Release.Name $api }}
 ---
 apiVersion: apps/v1
