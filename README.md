@@ -18,7 +18,6 @@ Clone the repository for the local Helm chart and notebooks. From the repository
 ```bash
 git clone --depth 1 https://github.com/hyogrin/rhoai-ai-safety-workshop.git
 cd rhoai-ai-safety-workshop
-export WORKSHOP_CONTEXT="$(oc config current-context)"
 
 (
   set -o pipefail
@@ -30,16 +29,16 @@ export WORKSHOP_CONTEXT="$(oc config current-context)"
 
 The installer reuses an existing Kubernetes SIG Agent Sandbox controller or installs `v1.0.12`. It installs the official NVIDIA OpenShell chart `0.1.9` into `compulsory-pizza-openshell` and the workshop-owned `compulsory-pizza` chart into `compulsory-pizza`. The menu and checkout have separate ClusterIP Services. The notebooks connect to the gateway using a temporary loopback port-forward and the chart-generated mTLS client certificate. [Agent Sandbox release](https://github.com/kubernetes-sigs/agent-sandbox/releases/tag/v1.0.12) · [Official OpenShell chart](https://docs.nvidia.com/openshell/v0.1.9/kubernetes/setup)
 
-Wait for `Infrastructure ready. Open notebooks/00_setup.ipynb.` The script saves the context, namespaces, sandbox name, and absolute path to the checksummed OpenShell CLI in the repository's ignored `.env`. To customize the installation, export `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, or `AGENT_SANDBOX_NAMESPACE` before streaming the script. [Workshop chart values](charts/compulsory-pizza/values.yaml)
+Wait for `Infrastructure ready. Open notebooks/00_setup.ipynb.` The installer uses the active `oc` context and saves it in the repository's ignored `.env` for the notebooks, along with the namespaces, sandbox name, and absolute path to the checksummed OpenShell CLI. Set `WORKSHOP_CONTEXT` only when you want to target a different kubeconfig context. To customize the installation, export `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, or `AGENT_SANDBOX_NAMESPACE` before streaming the script. [Workshop chart values](charts/compulsory-pizza/values.yaml)
 
 ## Connect OpenShift AI Gemma 4 E4B
 
-For a published OpenShift AI `LLMInferenceService`, identify the Ready Gemma service and a MaaS subscription your account can use for that model. Export these settings in the environment that starts Jupyter.
+On the cluster where you installed the workshop, identify the Ready Gemma `LLMInferenceService` and a MaaS subscription your account can use for that model. Export these settings in the environment that starts Jupyter.
 
 ```bash
-oc --context "$WORKSHOP_CONTEXT" get llminferenceservices.serving.kserve.io -A \
+oc get llminferenceservices.serving.kserve.io -A \
   -o 'custom-columns=PROJECT:.metadata.namespace,SERVICE:.metadata.name,MODEL:.spec.model.name,URL:.status.url'
-oc --context "$WORKSHOP_CONTEXT" get maassubscriptions.maas.opendatahub.io -A \
+oc get maassubscriptions.maas.opendatahub.io -A \
   -o 'custom-columns=SUBSCRIPTION:.metadata.name,MODELS:.spec.modelRefs[*].name'
 
 export PIZZA_MODEL_SERVICE='<model-project>/<service-name>'
