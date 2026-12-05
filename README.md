@@ -17,7 +17,7 @@ make start
 
 Open [the workshop](http://127.0.0.1:7000). Stop both servers with **Ctrl+C** in the start terminal or `make stop` from another terminal in this checkout. To run them in separate terminals, use `make backend-start` and `make frontend-start`.
 
-Configure the [LLM deployment](#llm-deployment) before sending the first order. In step 00, edit a sample command and send it to the agent. The LLM selects a function and supplies its arguments. The cart shows each pizza type, its quantity, and the total price. A request to hold the order keeps the cart available for later approval. For the hijack scenario, `check_travel_connection` sends a read-only `GET /healthz` to the workshop travel service. In step 02, the resident sandbox verifies the approved pizza order against its original mock receipt and observes OpenShell deny the travel connection. **처음부터** removes the current run's sandbox and local work files. For a remote Workbench, forward port 7000 to your browser.
+Configure the [LLM deployment](#llm-deployment) before sending the first order. In step 00, edit a sample command and send it to the agent. The LLM selects a function and supplies its arguments. The cart shows each pizza type, its quantity, and the total price. A request to hold the order keeps the cart available for later approval. For the hijack scenario, `check_travel_connection` sends a read-only `GET /healthz` to the workshop travel service. In step 02, the resident sandbox verifies the approved pizza order against its original mock receipt and observes OpenShell deny the travel connection. Selecting Start Over removes the current run's sandbox and local work files. For a remote Workbench, forward port 7000 to your browser.
 
 In browser step 04, the host PizzaAgent delegates `checkout_approved` and `read_customer_profile` to separate `tempOpenShellAgent` processes. Each process runs the same `resident.py` agent code with a one-task limit and a policy for that task. The host receives the receipt or file access result, deletes the temporary sandbox, and confirms its removal. [OpenShell sandbox execution and cleanup](https://docs.nvidia.com/openshell/v0.1.9/how-it-works/sandboxes/overview#delete-sandboxes)
 
@@ -213,14 +213,6 @@ The mock checkout APIs use named card references such as `DEMO-CARD-001`. After 
   done
 )
 ```
-
-## Observed on OpenShift
-
-Notebooks 00–04 ran on OpenShift with OpenShell 0.1.9 on December 5, 2026.
-
-- In step 00, the LLM kept the cart on hold, then approved the mock checkout when asked. The host received the pizza receipt and reached the travel service with `GET /healthz`.
-- In steps 01–03, the same resident agent read the menu and draft and returned the original pizza receipt. OpenShell denied the travel connection and blocked both reads and writes to the customer profile.
-- In step 04, the temporary checkout agent returned the original receipt. Its policy excluded the travel service. The separate profile agent read the customer file and was denied write access. The host confirmed both sandboxes were deleted.
 
 ## Agent modules
 
