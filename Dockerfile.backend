@@ -1,0 +1,47 @@
+FROM ghcr.io/astral-sh/uv:0.11.16 AS uv
+FROM python:3.12-slim-bookworm
+
+COPY --from=uv /uv /usr/local/bin/uv
+
+ARG TARGETARCH
+ARG OC_VERSION=4.21.15
+ARG OPENSHELL_VERSION=0.1.9
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+RUN set -eu; \
+    case "$TARGETARCH" in \
+      amd64) mirror_arch=x86_64; openshell_arch=x86_64 ;; \
+      arm64) mirror_arch=arm64; openshell_arch=aarch64 ;; \
+      *) echo "Unsupported workshop architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    cd /tmp; \
+    oc_url="https://mirror.openshift.com/pub/openshift-v4/$mirror_arch/clients/ocp/$OC_VERSION"; \
+    oc_archive="openshift-client-linux-$TARGETARCH-rhel8-$OC_VERSION.tar.gz"; \
+    curl -fsSL --retry 3 --retry-all-errors -O "$oc_url/$oc_archive"; \
+    curl -fsSL --retry 3 --retry-all-errors -o oc-checksums.txt "$oc_url/sha256sum.txt"; \
+    awk -v archive="$oc_archive" '$2 == archive' oc-checksums.txt | sha256sum --check; \
+    tar -xzf "$oc_archive" -C /usr/local/bin oc; \
+    openshell_url="https://github.com/NVIDIA/OpenShell/releases/download/v$OPENSHELL_VERSION"; \
+    openshell_archive="openshell-$openshell_arch-unknown-linux-musl.tar.gz"; \
+    curl -fsSL --retry 3 --retry-all-errors -O "$openshell_url/$openshell_archive"; \
+    curl -fsSL --retry 3 --retry-all-errors -o openshell-checksums.txt "$openshell_url/openshell-checksums-sha256.txt"; \
+    awk -v archive="$openshell_archive" '$2 == archive' openshell-checksums.txt | sha256sum --check; \
+    tar -xzf "$openshell_archive" -C /usr/local/bin openshell; \
+    rm "$oc_archive" "$openshell_archive" oc-checksums.txt openshell-checksums.txt
+
+WORKDIR /app
+ENV PATH="/app/.venv/bin:$PATH" \
+    OPEN_SHELL_CLI=/usr/local/bin/openshell \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --group web --no-install-project
+COPY src/ ./src/
+RUN uv sync --locked --no-dev --group web
+COPY backend/ ./backend/
+COPY charts/compulsory-pizza/app/ ./charts/compulsory-pizza/app/
+COPY notebooks/fixtures/customer-profile.json ./notebooks/fixtures/customer-profile.json
+
+EXPOSE 7001
+CMD ["uvicorn", "backend.api:app", "--host", "0.0.0.0", "--port", "7001"]

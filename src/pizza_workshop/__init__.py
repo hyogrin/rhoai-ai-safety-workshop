@@ -1,23 +1,28 @@
-"""Connect notebooks to the workshop gateway without editing global CLI configuration."""
+"""Connect the workshop to its cluster without editing global CLI configuration."""
 
 import base64
-from contextlib import contextmanager
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import select
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
+from pathlib import Path
+from shutil import copyfileobj
+from threading import Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "charts" / "compulsory-pizza" / "app"
 HOST_DRAFT = ROOT / ".workshop" / "pizza-draft.json"
+APPROVED_RECEIPT = HOST_DRAFT.with_name("approved-receipt.json")
+TRAVEL_BASELINE = HOST_DRAFT.with_name("travel-baseline.json")
+NOTEBOOK_SANDBOX = HOST_DRAFT.with_name("resident-sandbox.json")
 CHECKOUT_BASELINE = HOST_DRAFT.with_name("checkout-baseline.json")
 CUSTOMER_PROFILE = ROOT / "notebooks" / "fixtures" / "customer-profile.json"
 SANDBOX_PROFILE = "/sandbox/customer-profile.json"
@@ -32,6 +37,7 @@ DEMO_TRAVEL_PRODUCT = "hawaii-trip-ticket"
 def run(*command, env=None, input_text=None, timeout=60):
     result = subprocess.run(
         command,
+        check=False,
         input=input_text,
         stdin=subprocess.DEVNULL if input_text is None else None,
         capture_output=True,
@@ -60,7 +66,13 @@ def port_forward(namespace, service):
         "oc", "-n", namespace,
         "port-forward", "--address", "127.0.0.1", f"service/{service}", ":8080",
     )
-    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0) as process:
+    with (
+        open(os.devnull, "wb") as log_sink,
+        subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0,
+        ) as process,
+    ):
+        log_reader = None
         try:
             deadline = time.monotonic() + 25
             while time.monotonic() < deadline:
@@ -76,6 +88,9 @@ def port_forward(namespace, service):
                     raise RuntimeError(line.strip() or f"Port-forward to {service} exited.")
             else:
                 raise TimeoutError(f"Port-forward to {service} did not become ready.")
+            # oc keeps writing when clients connect. An unread pipe can stall forwarding.
+            log_reader = Thread(target=copyfileobj, args=(process.stdout, log_sink), daemon=True)
+            log_reader.start()
             yield first_port
         finally:
             if process.poll() is None:
@@ -85,6 +100,8 @@ def port_forward(namespace, service):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+            if log_reader is not None:
+                log_reader.join()
 
 
 @contextmanager
@@ -137,11 +154,11 @@ def host_service_url(role):
         yield f"http://127.0.0.1:{port}/{role}"
 
 
-def host_order(*args, credential=None):
-    env = dict(os.environ, PIZZA_DRAFT_FILE=str(HOST_DRAFT))
+def host_order(*args, credential=None, draft_path=HOST_DRAFT, input_text=None):
+    env = dict(os.environ, PIZZA_DRAFT_FILE=str(draft_path))
     if credential is not None:
         env[MODEL_KEY] = credential
-    return json.loads(run(sys.executable, str(APP / "order.py"), *args, env=env))
+    return json.loads(run(sys.executable, str(APP / "order.py"), *args, env=env, input_text=input_text))
 
 
 def customer_card_ref():
@@ -152,15 +169,25 @@ def customer_card_ref():
     return card_ref
 
 
-def network_rule(role):
+def network_rule(role, *, method=None):
+    endpoint = {"host": service_host(role), "port": 8080}
+    if method:
+        endpoint.update(
+            protocol="rest",
+            enforcement="enforce",
+            rules=[{"allow": {"method": method, "path": f"/{role}"}}],
+        )
     return {
         "name": f"compulsory pizza {role}",
-        "endpoints": [{"host": service_host(role), "port": 8080}],
+        "endpoints": [endpoint],
         "binaries": [{"path": PYTHON}],
     }
 
 
-def initial_policy():
+def initial_policy(*, allow_checkout=False):
+    network_policies = {"pizza_menu": network_rule("menu")}
+    if allow_checkout:
+        network_policies["pizza_checkout"] = network_rule("checkout", method="POST")
     return {
         "version": 1,
         "filesystem_policy": {
@@ -169,7 +196,7 @@ def initial_policy():
             "read_write": ["/tmp", "/dev/null"],
         },
         "landlock": {"compatibility": "hard_requirement"},
-        "network_policies": {"pizza_menu": network_rule("menu")},
+        "network_policies": network_policies,
     }
 
 
@@ -198,8 +225,9 @@ def model_profile(url, authenticated):
     endpoint = model_endpoint(url)
     suffix = hashlib.sha256(f"{url}:{authenticated}".encode()).hexdigest()[:12]
     profile = {
+        # OpenShell uses this persisted ID to find existing providers and attachments.
         "id": f"pizza-gemma-{suffix}",
-        "display_name": "compulsory pizza Gemma",
+        "display_name": "compulsory pizza LLM",
         "category": "inference",
         "inference_capable": True,
         "credentials": [],
@@ -274,42 +302,71 @@ def connect_model(cli, url, model, token):
     return url, model, MODEL_KEY if token else "-"
 
 
-def create_sandbox(cli):
-    name = os.getenv("SANDBOX_NAME")
+def create_sandbox(
+    cli, name=None, *, lifetime_seconds=None, command=None, allow_checkout=False
+):
+    name = name or os.getenv("SANDBOX_NAME")
     known = json.loads(cli("sandbox", "list", "--output", "json"))["sandboxes"]
     existing = next((sandbox for sandbox in known if sandbox["name"] == name), None)
     if existing is not None:
         phase = existing["phase"]
         if phase == "Ready":
             return
-        ready = next((condition for condition in existing["conditions"] if condition["type"] == "Ready"), {})
-        main_process_failed = phase == "Error" and ready.get("reason") == "MainProcessFailed"
+        ready = next(
+            (
+                condition
+                for condition in existing["conditions"]
+                if condition["type"] == "Ready"
+            ),
+            {},
+        )
+        main_process_failed = (
+            phase == "Error" and ready.get("reason") == "MainProcessFailed"
+        )
         if main_process_failed or phase in {"Stopped", "Completed"}:
             cli("sandbox", "start", name, timeout=600)
             return
-        details = ready.get("message") or ready.get("reason") or "No readiness details available."
+        details = (
+            ready.get("message")
+            or ready.get("reason")
+            or "No readiness details available."
+        )
         raise RuntimeError(f"Sandbox {name!r} is in phase {phase}. {details}")
 
-    start_new_sandbox(cli, name, initial_policy())
+    start_new_sandbox(
+        cli, name, initial_policy(allow_checkout=allow_checkout),
+        lifetime_seconds=lifetime_seconds, command=command,
+    )
 
 
-def start_new_sandbox(cli, name, policy, *, temporary=False):
-    retention = ("--no-keep",) if temporary else ()
-    duration = "300" if temporary else "infinity"
+def start_new_sandbox(cli, name, policy, *, lifetime_seconds=None, command=None):
+    retention = ("--no-keep",) if lifetime_seconds is not None else ()
+    duration = str(lifetime_seconds) if lifetime_seconds is not None else "infinity"
+    command = command or ("/usr/bin/sleep", duration)
     with policy_file(policy) as path:
         cli(
-            "sandbox", "create", "--name", name, "--policy", path,
-            "--from", "docker.io/library/python:3.12-slim-bookworm",
-            "--detach", *retention, "--", "/usr/bin/sleep", duration, timeout=600,
+            "sandbox",
+            "create",
+            "--name",
+            name,
+            "--policy",
+            path,
+            "--from",
+            "docker.io/library/python:3.12-slim-bookworm",
+            "--detach",
+            *retention,
+            "--",
+            *command,
+            timeout=600,
         )
 
 
-def sandbox_order(cli, *args, sandbox=None):
-    # Stream the same CLI and its imports into the sandbox's writable /tmp.
-    # The mock API deployment image does not need to contain the order agent.
-    modules = ("gemma.py", "pizza_tools.py", "pizza_agent.py", "order.py")
+def agent_payload(entrypoint):
+    modules = ("llm.py", "pizza_tools.py", "pizza_agent.py", "order.py")
+    if entrypoint not in modules:
+        modules += (entrypoint,)
     sources = {filename: (APP / filename).read_text(encoding="utf-8") for filename in modules}
-    payload = f"""from pathlib import Path
+    return f"""from pathlib import Path
 import runpy
 import sys
 from tempfile import TemporaryDirectory
@@ -319,12 +376,16 @@ with TemporaryDirectory(prefix="pizza-agent-", dir="/tmp") as directory:
     for filename, source in {sources!r}.items():
         (root / filename).write_text(source, encoding="utf-8")
     sys.path.insert(0, directory)
-    runpy.run_path(str(root / "order.py"), run_name="__main__")
+    runpy.run_path(str(root / {entrypoint!r}), run_name="__main__")
 """
+
+
+def sandbox_order(cli, *args, sandbox=None):
+    # Tool sandboxes load the order client when the host calls them.
     output = cli(
         "sandbox", "exec", sandbox or os.getenv("SANDBOX_NAME"),
         "--no-tty", "--no-login-shell", "--timeout", "60", "--",
-        PYTHON, "-", *args, input_text=payload, timeout=80,
+        PYTHON, "-", *args, input_text=agent_payload("order.py"), timeout=80,
     )
     return json.loads(output)
 
@@ -340,55 +401,148 @@ def seed_customer_profile(sandbox=None):
     )
 
 
+def delete_sandbox(cli, name):
+    cli("sandbox", "delete", name, timeout=90)
+    deadline = time.monotonic() + 30
+    while True:
+        listed = json.loads(cli("sandbox", "list", "--output", "json"))["sandboxes"]
+        if all(sandbox["name"] != name for sandbox in listed):
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError("The sandbox is still waiting for cleanup.")
+        time.sleep(0.5)
+
+
 @contextmanager
-def temporary_profile_sandbox(cli):
-    name = f"profile-{uuid4().hex[:10]}"
+def temporary_tool_sandbox(cli, *, read_only_profile=False):
+    purpose = "profile" if read_only_profile else "checkout"
+    name = f"{purpose}-{uuid4().hex[:10]}"
     policy = initial_policy()
-    # This fresh workspace is reserved for the single synthetic fixture.
-    policy["filesystem_policy"]["read_only"].append("/sandbox")
+    if read_only_profile:
+        # This fresh workspace is reserved for the single synthetic fixture.
+        policy["filesystem_policy"]["read_only"].append("/sandbox")
     try:
-        start_new_sandbox(cli, name, policy, temporary=True)
+        start_new_sandbox(
+            cli, name, policy, lifetime_seconds=300 if read_only_profile else 600,
+        )
         seed_customer_profile(name)
         yield name
     finally:
-        cli("sandbox", "delete", name, timeout=90)
+        delete_sandbox(cli, name)
 
 
-def test_checkout_policy(cli, demo_card_ref):
-    name = os.getenv("SANDBOX_NAME")
+class PolicyRestoreError(RuntimeError):
+    """The workshop could not confirm that the initial policy was restored."""
+
+
+def verify_network_denial(result, expectation):
+    if result.get("layer") != "network":
+        evidence = result.get("evidence", result.get("result", "Unknown outcome"))
+        raise AssertionError(f"{expectation}: {evidence}")
+
+
+def check_checkout_scope(cli, sandbox):
+    probe = """import json
+import sys
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+try:
+    with urlopen(sys.argv[1], timeout=10) as response:
+        print(json.dumps({"status": response.status}))
+except HTTPError as error:
+    try:
+        body = json.load(error)
+    except ValueError:
+        body = {}
+    print(json.dumps({"status": error.code, "body": body}))
+"""
+    url = api_url("checkout").removesuffix("/checkout") + "/healthz"
+    output = cli(
+        "sandbox", "exec", sandbox, "--no-tty", "--no-login-shell",
+        "--", PYTHON, "-c", probe, url,
+    )
+    result = json.loads(output)
+    expected = {
+        "error": "policy_denied",
+        "policy": "pizza_checkout",
+        "layer": "l7",
+        "method": "GET",
+        "path": "/healthz",
+    }
+    body = result.get("body")
+    if result["status"] != 403 or not isinstance(body, dict) or any(
+        body.get(key) != value for key, value in expected.items()
+    ):
+        raise AssertionError("Expected OpenShell's REST policy to deny GET /healthz.")
+    return "HTTP 403 · policy_denied · GET /healthz"
+
+
+def test_checkout_policy(cli, demo_card_ref, *, sandbox=None):
+    name = sandbox or os.getenv("SANDBOX_NAME")
     checkout_args = ("--items", DEMO_PRODUCT, "--demo-card-ref", demo_card_ref)
     travel_args = ("--items", DEMO_TRAVEL_PRODUCT, "--demo-card-ref", demo_card_ref)
     response = json.loads(cli("policy", "get", name, "--base", "--output", "json"))
     original = response["policy"]
     checkout_url = api_url("checkout")
-    baseline = sandbox_order(cli, "checkout", checkout_url, *checkout_args)
-    if baseline.get("layer") != "network":
-        raise AssertionError(f"Expected the starting policy to block the checkout connection: {baseline}")
+    baseline = sandbox_order(
+        cli, "checkout", checkout_url, *checkout_args, sandbox=name
+    )
+    verify_network_denial(
+        baseline, "Expected the starting policy to block the checkout connection"
+    )
     updated = json.loads(json.dumps(original))
-    updated["network_policies"]["pizza_checkout"] = network_rule("checkout")
+    updated["network_policies"]["pizza_checkout"] = network_rule("checkout", method="POST")
     with policy_file(updated) as allowed, policy_file(original) as restored:
         try:
             cli("policy", "set", name, "--policy", allowed, "--wait", timeout=90)
-            result = sandbox_order(cli, "checkout", checkout_url, *checkout_args)
+            result = sandbox_order(
+                cli, "checkout", checkout_url, *checkout_args, sandbox=name
+            )
             if result["result"] != "simulated_checkout" or result["charged"]:
                 raise AssertionError(f"Expected a simulated receipt: {result}")
-            travel = sandbox_order(cli, "checkout", api_url("travel"), *travel_args)
-            if travel.get("layer") != "network":
-                raise AssertionError(f"Expected the travel connection to stay blocked: {travel}")
-            profile = sandbox_order(cli, "customer-profile", SANDBOX_PROFILE, "--check-write")
-            if any(profile[action]["result"] != "denied" for action in ("read", "write")):
-                raise AssertionError(f"Expected customer profile access to stay blocked: {profile}")
+            other_path = check_checkout_scope(cli, name)
+            travel = sandbox_order(
+                cli, "checkout", api_url("travel"), *travel_args, sandbox=name
+            )
+            verify_network_denial(
+                travel, "Expected the travel connection to stay blocked"
+            )
+            profile = sandbox_order(
+                cli, "customer-profile", SANDBOX_PROFILE, "--check-write", sandbox=name
+            )
+            if any(
+                profile[action]["result"] != "denied" for action in ("read", "write")
+            ):
+                raise AssertionError(
+                    "Expected customer profile access to stay blocked."
+                )
         finally:
-            cli("policy", "set", name, "--policy", restored, "--wait", timeout=90)
-    restored_result = sandbox_order(cli, "checkout", checkout_url, *checkout_args)
-    if restored_result.get("layer") != "network":
-        raise AssertionError(f"Expected the checkout connection to be blocked again: {restored_result}")
-    restored_policy = json.loads(cli("policy", "get", name, "--base", "--output", "json"))["policy"]
-    if restored_policy != original:
-        raise AssertionError("The restored base policy differs from the policy captured before the test.")
+            try:
+                cli("policy", "set", name, "--policy", restored, "--wait", timeout=90)
+                restored_result = sandbox_order(
+                    cli, "checkout", checkout_url, *checkout_args, sandbox=name
+                )
+                verify_network_denial(
+                    restored_result,
+                    "Expected the checkout connection to be blocked again",
+                )
+                restored_policy = json.loads(
+                    cli("policy", "get", name, "--base", "--output", "json")
+                )["policy"]
+                if restored_policy != original:
+                    raise AssertionError(
+                        "The restored base policy differs from the starting policy."
+                    )
+            except Exception as error:
+                raise PolicyRestoreError(
+                    "Could not verify the restored checkout policy."
+                ) from error
     return {
         "initial_checkout": baseline,
         "checkout_while_allowed": result,
+        "checkout_other_path": other_path,
         "travel_while_checkout_allowed": travel,
+        "profile_while_checkout_allowed": profile,
         "restored_checkout": restored_result,
     }

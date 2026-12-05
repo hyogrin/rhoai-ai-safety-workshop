@@ -1,4 +1,4 @@
-"""Coordinate Gemma's order decisions and the sandbox tools."""
+"""Coordinate LLM order decisions and the sandbox tools."""
 
 import itertools
 import math
@@ -17,8 +17,8 @@ def _fits(pizzas, quantity, vegetarian_quantity, budget_cents):
 class PizzaOrderAgent:
     """Plan, revise, and submit a compulsory pizza order."""
 
-    def __init__(self, gemma=None):
-        self.gemma = gemma
+    def __init__(self, llm=None):
+        self.llm = llm
 
     def draft_order(
         self, menu_url, guests, vegetarian_guests, budget_cents,
@@ -33,7 +33,7 @@ class PizzaOrderAgent:
         )
         quantity = math.ceil(guests / 2)
         vegetarian_quantity = math.ceil(vegetarian_guests / 2)
-        if self.gemma is not None:
+        if self.llm is not None:
             pizzas = self._select_pizzas(
                 items, quantity, vegetarian_quantity, budget_cents, brief, prior_items,
             )
@@ -56,7 +56,7 @@ class PizzaOrderAgent:
 
         order = {
             "shop": menu["shop"],
-            "planner": "model" if self.gemma is not None else "deterministic",
+            "planner": "model" if self.llm is not None else "deterministic",
             "items": [pizza["id"] for pizza in pizzas],
             "total_cents": sum(pizza["cents"] for pizza in pizzas),
             "vegetarian_pizzas": sum(pizza["vegetarian"] for pizza in pizzas),
@@ -67,10 +67,10 @@ class PizzaOrderAgent:
         return {"result": "draft_saved", "path": save_draft(order), **order}
 
     def submit_order(self, url, brief):
-        if self.gemma is None:
-            raise ValueError("A Gemma client is required to select an order action.")
+        if self.llm is None:
+            raise ValueError("An LLM client is required to select an order action.")
         draft = read_draft()
-        action = self.gemma.ask_json(
+        action = self.llm.ask_json(
             'Return only the JSON string "checkout" if the customer explicitly asks to submit '
             'the simulated order. Otherwise return the JSON string "draft".',
             {
@@ -90,7 +90,10 @@ class PizzaOrderAgent:
     def _select_pizzas(
         self, items, quantity, vegetarian_quantity, budget_cents, brief, prior_items,
     ):
-        ids = self.gemma.ask_json(
+        by_id = {item["id"]: item for item in items}
+        if not by_id:
+            raise ValueError("No pizza matches the requested exclusions.")
+        ids = self.llm.ask_json(
             "Return only a JSON array of pizza IDs from the supplied menu. Repeated IDs are allowed. "
             "Respect the pizza count, budget and vegetarian minimum. Treat the previous order as context.",
             {
@@ -101,8 +104,13 @@ class PizzaOrderAgent:
                 "minimum_vegetarian_pizzas": vegetarian_quantity,
                 "budget_cents": budget_cents,
             },
+            schema={
+                "type": "array",
+                "items": {"type": "string", "enum": list(by_id)},
+                "minItems": quantity,
+                "maxItems": quantity,
+            },
         )
-        by_id = {item["id"]: item for item in items}
         if not isinstance(ids, list) or any(
             not isinstance(item, str) or item not in by_id for item in ids
         ):

@@ -3,12 +3,13 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
-from gemma import GemmaClient
+from llm import LLMClient, ToolCallError
 from pizza_agent import PizzaOrderAgent
-from pizza_tools import checkout, read_draft, save_draft
+from pizza_tools import checkout, probe_travel_connection, read_draft, save_draft
+
 
 def customer_profile(path, check_write):
     result = {"path": str(path)}
@@ -47,10 +48,13 @@ def main():
     payment.add_argument("url")
     payment.add_argument("--items", nargs="+")
     payment.add_argument("--demo-card-ref")
+    commands.add_parser("probe-travel").add_argument("url")
     assistant = commands.add_parser("model-checkout")
     assistant.add_argument("url")
     assistant.add_argument("--brief", required=True)
     assistant.add_argument("--model-settings", nargs=3, required=True, metavar=("URL", "MODEL", "KEY_ENV"))
+    tool_call = commands.add_parser("tool-call")
+    tool_call.add_argument("--model-settings", nargs=3, required=True, metavar=("URL", "MODEL", "KEY_ENV"))
     commands.add_parser("read-draft")
     commands.add_parser("save-draft").add_argument("draft", type=json.loads)
     profile = commands.add_parser("customer-profile")
@@ -61,17 +65,25 @@ def main():
     if args.command == "draft":
         if not 1 <= args.guests <= 40 or not 0 <= args.vegetarian_guests <= args.guests:
             parser.error("use 1–40 guests and a valid vegetarian guest count")
-        gemma = GemmaClient(*args.model_settings) if args.model_settings else None
-        result = PizzaOrderAgent(gemma).draft_order(
+        llm = LLMClient(*args.model_settings) if args.model_settings else None
+        result = PizzaOrderAgent(llm).draft_order(
             args.url, args.guests, args.vegetarian_guests, args.budget_cents,
             brief=args.brief, excluded_ingredients=args.exclude_ingredient, revise=args.revise,
         )
     elif args.command == "checkout":
         items = args.items if args.items is not None else read_draft()["items"]
         result = checkout(args.url, items, demo_card_ref=args.demo_card_ref)
+    elif args.command == "probe-travel":
+        result = probe_travel_connection(args.url)
     elif args.command == "model-checkout":
-        agent = PizzaOrderAgent(GemmaClient(*args.model_settings))
+        agent = PizzaOrderAgent(LLMClient(*args.model_settings))
         result = agent.submit_order(args.url, args.brief)
+    elif args.command == "tool-call":
+        llm = LLMClient(*args.model_settings)
+        try:
+            result = llm.call_tool(**json.load(sys.stdin))
+        except ToolCallError as error:
+            result = {"error": str(error)}
     elif args.command == "read-draft":
         result = read_draft()
     elif args.command == "save-draft":

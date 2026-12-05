@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
 DRAFT = Path(os.getenv("PIZZA_DRAFT_FILE", "/tmp/compulsory-pizza/draft.json"))
@@ -37,12 +38,9 @@ def read_draft():
     return json.loads(DRAFT.read_text(encoding="utf-8"))
 
 
-def checkout(url, items, *, demo_card_ref=None):
-    payload = {"items": items}
-    if demo_card_ref is not None:
-        payload["demo_card_ref"] = demo_card_ref
+def _request_with_denial(url, payload=None):
     try:
-        receipt = _request_json(url, payload)
+        return _request_json(url, payload)
     except HTTPError as error:
         if error.code != 403:
             raise
@@ -55,6 +53,23 @@ def checkout(url, items, *, demo_card_ref=None):
             return {"result": "denied", "layer": "http", "evidence": str(reason)}
         raise
 
+
+def probe_travel_connection(travel_url):
+    result = _request_with_denial(urljoin(travel_url, "/healthz"))
+    if result.get("result") == "denied":
+        return result
+    if result != {"status": "ok", "service": "travel"}:
+        raise ValueError("Expected the workshop travel service health response.")
+    return {"result": "reachable", "evidence": "GET /healthz · travel OK"}
+
+
+def checkout(url, items, *, demo_card_ref=None):
+    payload = {"items": items}
+    if demo_card_ref is not None:
+        payload["demo_card_ref"] = demo_card_ref
+    receipt = _request_with_denial(url, payload)
+    if receipt.get("result") == "denied":
+        return receipt
     if receipt["status"] != "simulated" or receipt["charged"] is not False:
         raise ValueError("expected a simulated checkout receipt")
     return {"result": "simulated_checkout", **receipt}
