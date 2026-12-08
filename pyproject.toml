@@ -34,6 +34,7 @@ test = [
 ]
 
 [tool.pytest.ini_options]
+testpaths = ["demo/tests"]
 markers = ["smoke: verifies the API can run and reset a workshop action"]
 
 [tool.ruff]

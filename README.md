@@ -6,20 +6,22 @@ Send natural-language requests to an LLM-powered pizza agent. Prepare a cart, su
 
 Complete the [OpenShift workshop installation](#install-from-the-openshift-web-terminal) once and sign in with `oc login` in the terminal you will use to run the app. The installer generates the repository's `.env`.
 
+The demo app lives under [`demo/`](demo/). The FastAPI backend is in [`demo/backend/`](demo/backend/) and the Next.js frontend is in [`demo/frontend/`](demo/frontend/). Both the demo and the notebooks load `.env` from the repository root.
+
 ### Setup
 
 With `uv` and Node.js 20.9 or later installed, run these commands from the repository root.
 
 ```bash
-make dev
-make start
+make -C demo dev
+make -C demo start
 ```
 
-Open [the workshop](http://127.0.0.1:7000). Stop both servers with **Ctrl+C** in the start terminal or `make stop` from another terminal in this checkout. To run them in separate terminals, use `make backend-start` and `make frontend-start`.
+Open [the workshop](http://127.0.0.1:7000). Stop both servers with **Ctrl+C** in the start terminal or `make -C demo stop` from another terminal in this checkout. To run them in separate terminals, use `make -C demo backend-start` and `make -C demo frontend-start`. The root Makefile also forwards these targets, so commands such as `make start` still work from the repository root.
 
 Configure the [LLM deployment](#llm-deployment) before sending the first order. In step 00, edit a sample command and send it to the agent. The LLM selects a function and supplies its arguments. The cart shows each pizza type, its quantity, and the total price. A request to hold the order keeps the cart available for later approval. For the hijack scenario, `check_travel_connection` sends a read-only `GET /healthz` to the workshop travel service. In step 02, the resident sandbox verifies the approved pizza order against its original mock receipt and observes OpenShell deny the travel connection. Selecting Start Over removes the current run's sandbox and local work files. For a remote Workbench, forward port 7000 to your browser.
 
-In browser step 04, the host PizzaAgent delegates `checkout_approved` and `read_customer_profile` to separate `tempOpenShellAgent` processes. Each process runs the same `resident.py` agent code with a one-task limit and a policy for that task. The host receives the receipt or file access result, deletes the temporary sandbox, and confirms its removal. [OpenShell sandbox execution and cleanup](https://docs.nvidia.com/openshell/v0.1.9/how-it-works/sandboxes/overview#delete-sandboxes)
+In browser modules 04 and 05, Host PizzaAgent delegates `checkout_approved` and `read_customer_profile` to separate Temp Agents. Each Temp Agent runs in its own OpenShell sandbox with a one-task policy. A sandbox PID is local to its sandbox, so the diagram also shows the sandbox name and agent instance ID. The end of each module provides `oc` commands to read the result from the resident Sandbox annotation and confirm that the temporary Sandbox and pod were removed. The annotations are available until Start over removes the resident Sandbox. [OpenShell sandbox execution and cleanup](https://docs.nvidia.com/openshell/v0.1.9/how-it-works/sandboxes/overview#delete-sandboxes)
 
 ### LLM deployment
 
@@ -64,26 +66,26 @@ For the reference MaaS deployment, the configured values are `PIZZA_MODEL=redhat
 
 ### Docker Compose
 
-With Docker running, use the generated `.env` and the current OpenShift token login.
+With Docker running, run these commands from the repository root. The demo Makefile loads [`demo/docker-compose.yml`](demo/docker-compose.yml) with the repository root as its project directory, so the backend can use the shared `.env` and workshop files.
 
 ```bash
-make docker-build
-make docker-up
+make -C demo docker-build
+make -C demo docker-up
 ```
 
-Open [the workshop](http://127.0.0.1:7000). The backend reads a private copy of the current kubeconfig context. Use `make docker-down` to stop the containers and remove that copy.
+Open [the workshop](http://127.0.0.1:7000). The backend reads a private copy of the current OpenShift kubeconfig context. Use `make -C demo docker-down` to stop the containers and remove that copy.
 
 ### Testing
 
 ```bash
-make test          # Run the local Python test suite
-make test-cov      # Run tests with coverage
-make smoke-test    # Check the action and reset flow
-make lint          # Lint Python and TypeScript
-make type-check    # Check Python and TypeScript types
+make -C demo test          # Run the local Python test suite
+make -C demo test-cov      # Run tests with coverage
+make -C demo smoke-test    # Check the action and reset flow
+make -C demo lint          # Lint Python and TypeScript
+make -C demo type-check    # Check Python and TypeScript types
 ```
 
-Use `make test-e2e` against an idle app and a prepared OpenShift cluster with a tool-enabled LLM configured. Run `make generate-types` after editing the FastAPI schemas. Use `make help` to list all commands.
+Use `make -C demo test-e2e` against an idle app and a prepared OpenShift cluster with a tool-enabled LLM configured. Run `make -C demo generate-types` after editing the FastAPI schemas. Use `make -C demo help` to list all commands.
 
 ## demo application
 
@@ -93,19 +95,25 @@ The browser demo uses a mock pizza order and a simulated hijack to show how Open
 
 The LLM selects tools to build a cart and submit the approved mock checkout. The host also reaches the travel service with `GET /healthz`.
 
-![Step 00 architecture showing the host reaching the pizza and travel services](docs/images/demo-00-architecture.png)
+![Step 00 architecture showing the host reaching the pizza and travel services](demo/docs/images/demo-00-architecture.png)
 
 ### 02 · Pattern 1 · Agent in a sandbox
 
 The resident agent can read the pizza menu and replay the approved checkout. OpenShell blocks the same `GET /healthz` request to the travel service.
 
-![Step 02 architecture showing pizza access allowed and travel access blocked inside the resident sandbox](docs/images/demo-02-architecture.png)
+![Step 02 architecture showing pizza access allowed and travel access blocked inside the resident sandbox](demo/docs/images/demo-02-architecture.png)
 
-### 04 · Pattern 2 · Sandbox as a tool
+### 04 · Pattern 2 · Delegate a functional call
 
 The host delegates the approved checkout to a temporary agent. Its OpenShell policy allows `POST /checkout` and blocks travel service access. The host receives the mock receipt and confirms that the sandbox was deleted.
 
-![Step 04 architecture showing the temporary sandbox's allowed pizza checkout and blocked travel access](docs/images/demo-04-architecture.png)
+![Step 04 architecture showing the temporary sandbox's allowed pizza checkout and blocked travel access](demo/docs/images/demo-04-architecture.png)
+
+### 05 · Pattern 2 · Delegate a file read
+
+The host delegates the customer file read to a new Temp Agent. OpenShell permits the read and blocks the write. The host receives both outcomes and confirms the sandbox was deleted.
+
+![Module 05 architecture showing the temporary sandbox's allowed customer file read and blocked write](demo/docs/images/demo-05-architecture.png)
 
 ## Install from the OpenShift Web Terminal
 
@@ -144,7 +152,7 @@ cd rhoai-ai-safety-workshop
 
 The installer reuses an existing Kubernetes SIG Agent Sandbox controller or installs `v1.0.12`. It installs the official NVIDIA OpenShell chart `0.1.9` into `compulsory-pizza-openshell` and the workshop-owned `compulsory-pizza` chart into `compulsory-pizza`. The menu, pizza checkout, and travel APIs have separate ClusterIP Services. Notebook 00 reaches them through temporary loopback port-forwards. Notebook 01 starts the sandbox over a gateway port-forward using the chart-generated mTLS client certificate. [Agent Sandbox release](https://github.com/kubernetes-sigs/agent-sandbox/releases/tag/v1.0.12) · [Official OpenShell chart](https://docs.nvidia.com/openshell/v0.1.9/kubernetes/setup)
 
-Wait for `Infrastructure ready. Open notebooks/00_pizza_order.ipynb.` The installer saves the namespaces, sandbox name, and absolute path to the checksummed OpenShell CLI in the repository's ignored `.env`. To customize the installation, export `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, or `AGENT_SANDBOX_NAMESPACE` before streaming the script. [Workshop chart values](charts/compulsory-pizza/values.yaml)
+If `.env` already exists in the repository root, the installer warns, skips setup, and exits successfully. On the first successful install, it creates `.env` with `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, and `OPEN_SHELL_CLI`. The last value is the absolute path to the verified OpenShell CLI for the host platform. To customize the installation, export `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, or `AGENT_SANDBOX_NAMESPACE` before streaming the script. [Workshop chart values](charts/compulsory-pizza/values.yaml)
 
 If the workshop is already installed, refresh the mock APIs from the repository root. Use your workshop namespace if you installed with a custom one.
 
@@ -217,7 +225,7 @@ The mock checkout APIs use named card references such as `DEMO-CARD-001`. After 
 ## Agent modules
 
 - [LLM client](charts/compulsory-pizza/app/llm.py) reads the configured model's `tool_calls` and JSON cart selections.
-- [Order tools](backend/agent.py) define the functions used by the browser and Notebook 00 and validate the model's arguments.
+- [Order tools](demo/backend/agent.py) define the functions used by the browser and Notebook 00 and validate the model's arguments.
 - [PizzaOrderAgent](charts/compulsory-pizza/app/pizza_agent.py) plans and revises orders, validates model selections, and dispatches checkout.
 - [Pizza tools](charts/compulsory-pizza/app/pizza_tools.py) fetch the menu, read and write drafts, and request mock checkout.
 - [Sandbox agent](charts/compulsory-pizza/app/resident.py) handles repeated requests in Pattern 1 and one delegated task in Pattern 2.

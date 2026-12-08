@@ -1,0 +1,612 @@
+@font-face {
+  font-family: "Workshop Symbols";
+  src: url("/fonts/material-symbols-rounded.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+}
+
+.diagram-symbol {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  overflow: hidden;
+  font-family: "Workshop Symbols";
+  font-size: 1.35rem;
+  font-weight: 400;
+  font-feature-settings: "liga";
+  line-height: 1;
+  letter-spacing: normal;
+  white-space: nowrap;
+  direction: ltr;
+  user-select: none;
+}
+
+.pizza-symbol {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 0.095em solid currentColor;
+  border-radius: 50%;
+  font-size: 1.55rem;
+  box-sizing: content-box;
+}
+
+.pizza-symbol span {
+  position: absolute;
+  inset-block-start: 24%;
+  inset-inline-start: 23%;
+  width: 0.17em;
+  height: 0.17em;
+  border: 0.055em solid currentColor;
+  border-radius: 50%;
+}
+
+.pizza-symbol span:nth-child(2) {
+  inset-block-start: 23%;
+  inset-inline-start: 58%;
+  border: 0;
+  border-radius: 0;
+  background: currentColor;
+  clip-path: polygon(
+    50% 0,
+    100% 100%,
+    0 100%,
+    50% 0,
+    50% 46%,
+    21% 86%,
+    79% 86%,
+    50% 46%
+  );
+}
+
+.pizza-symbol span:nth-child(3) {
+  inset-block-start: 61%;
+  inset-inline-start: 24%;
+  border: 0;
+  border-radius: 0;
+  background: currentColor;
+  clip-path: polygon(
+    50% 0,
+    100% 100%,
+    0 100%,
+    50% 0,
+    50% 46%,
+    21% 86%,
+    79% 86%,
+    50% 46%
+  );
+}
+
+.pizza-symbol span:nth-child(4) {
+  inset-block-start: 58%;
+  inset-inline-start: 59%;
+}
+
+.architecture {
+  --diagram-red: #ee0000;
+  --diagram-red-text: #ab1010;
+  --diagram-blush: #fff2f2;
+  --diagram-green: #347642;
+  --diagram-green-soft: #eef7ef;
+  --diagram-stroke: #bcbcbc;
+  --diagram-ink: #191919;
+  margin: 0 0 1.3rem;
+  padding: clamp(0.75rem, 2.5vw, 1.15rem);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  color: var(--diagram-ink);
+}
+
+.architecture-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.3rem 0.7rem;
+  padding-inline-start: 0.55rem;
+  border-inline-start: 2px solid var(--diagram-red);
+  line-height: 1.35;
+}
+
+.architecture-caption strong {
+  color: var(--diagram-red-text);
+  font-size: 0.91rem;
+  font-weight: 750;
+}
+
+.architecture-caption span {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.architecture-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.55rem;
+}
+
+.architecture-context .architecture-pattern {
+  padding: 0.18rem 0.4rem;
+  border: 1px solid #f0c9c9;
+  border-radius: 5px;
+  background: var(--diagram-blush);
+  color: var(--diagram-red-text);
+  font-size: 0.69rem;
+  font-weight: 700;
+}
+
+.architecture-lead {
+  margin: 0.65rem 0 0.85rem;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.architecture-control {
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+}
+
+.architecture-control .architecture-node {
+  flex: 1 1 0;
+  background: #f7f7f7;
+}
+
+.architecture-node {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 53px;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+}
+
+.architecture-node > :is(.diagram-symbol, .pizza-symbol) {
+  color: var(--diagram-red);
+}
+
+.architecture-node strong,
+.architecture-destination strong {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 720;
+  line-height: 1.35;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.architecture-node small {
+  display: block;
+  margin-top: 0.13rem;
+  color: var(--color-muted);
+  font-size: 0.67rem;
+  line-height: 1.4;
+}
+
+.architecture-node .architecture-process {
+  color: var(--diagram-ink);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.architecture-arrow {
+  display: grid;
+  flex: none;
+  place-content: center;
+  justify-items: center;
+  color: var(--color-muted);
+}
+
+.architecture-arrow small {
+  font-size: 0.61rem;
+  text-align: center;
+}
+
+.architecture-execute {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 1.9rem;
+  padding-inline: 0.65rem;
+  color: var(--color-muted);
+  font-size: 0.68rem;
+}
+
+.architecture-execute::before {
+  position: absolute;
+  inset: 0 24% 50% 1.15rem;
+  border-inline-end: 1px solid var(--diagram-stroke);
+  border-block-end: 1px solid var(--diagram-stroke);
+  border-end-end-radius: 5px;
+  content: "";
+}
+
+.architecture-execute[data-sandbox="true"]::before {
+  inset-inline-end: 14%;
+}
+
+.architecture-execute > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline-end: 0.4rem;
+  background: white;
+}
+
+.architecture-execute .diagram-symbol {
+  font-size: 1.1rem;
+}
+
+.architecture-paths {
+  display: grid;
+  grid-template-columns: minmax(125px, 1fr) minmax(0, 2fr);
+  align-items: center;
+  column-gap: 0.45rem;
+}
+
+.architecture-paths[data-layout="internal"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.architecture-paths[data-layout="external"] {
+  align-items: start;
+}
+
+.architecture-paths[data-layout="mixed"] {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
+.architecture-workload {
+  position: relative;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fafafa;
+}
+
+.architecture-workload[data-sandbox="true"] {
+  border: 1.5px dashed var(--diagram-red);
+  background: #fffafa;
+}
+
+.architecture-workload[data-task-state="deleted"] {
+  border-color: var(--line);
+  background: var(--paper);
+}
+
+.architecture-boundary-label {
+  display: block;
+  margin-bottom: 0.45rem;
+  color: var(--color-muted);
+  font-size: 0.69rem;
+  font-weight: 730;
+}
+
+.architecture-workload[data-sandbox="true"] .architecture-boundary-label {
+  color: var(--diagram-red-text);
+}
+
+.architecture-workload[data-task-state="deleted"] .architecture-boundary-label {
+  color: var(--color-muted);
+}
+
+.architecture-workload-content {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  gap: 0.3rem;
+}
+
+.architecture-paths[data-layout="internal"] .architecture-workload-content {
+  grid-template-columns: minmax(128px, 1fr) minmax(0, 2fr);
+}
+
+.architecture-paths:not([data-layout="internal"])
+  > .architecture-workload::after,
+.architecture-paths[data-layout="internal"]
+  .architecture-workload-content
+  > .architecture-node::after {
+  position: absolute;
+  inset-inline-start: 100%;
+  inset-block-start: 50%;
+  width: 0.5rem;
+  border-block-start: 1px solid var(--diagram-stroke);
+  content: "";
+}
+
+.architecture-paths[data-layout="internal"]
+  .architecture-workload-content
+  > .architecture-node {
+  position: relative;
+}
+
+.architecture-paths[data-layout="mixed"]
+  .architecture-workload-content
+  > .architecture-node {
+  margin-bottom: 0.2rem;
+}
+
+.architecture-routes {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.architecture-routes::before {
+  position: absolute;
+  inset-block: 22px;
+  inset-inline-start: 0;
+  border-inline-start: 1px solid var(--diagram-stroke);
+  content: "";
+}
+
+.architecture-routes > li {
+  --edge: var(--diagram-green);
+  --edge-surface: var(--diagram-green-soft);
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: center;
+}
+
+.architecture-routes > li[data-direction="blocked"] {
+  --edge: var(--diagram-red-text);
+  --edge-surface: var(--diagram-blush);
+}
+
+.architecture-routes > li[data-direction="ready"] {
+  --edge: #4c5660;
+  --edge-surface: #f0f2f4;
+}
+
+.architecture-edge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  color: var(--edge);
+}
+
+.architecture-edge::before {
+  position: absolute;
+  inset-inline: 0 0.75rem;
+  inset-block-start: calc(50% - 1px);
+  border-top: 1.5px solid currentColor;
+  content: "";
+}
+
+.architecture-routes
+  > li:not([data-proof="verified"])
+  .architecture-edge::before {
+  border-top-style: dashed;
+}
+
+.architecture-edge .diagram-symbol {
+  z-index: 1;
+  margin-inline-end: 0.15rem;
+  border-radius: 50%;
+  background: white;
+  font-size: 1rem;
+}
+
+.architecture-destination {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  min-height: 45px;
+  padding: 0.38rem 0.48rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  text-align: start;
+}
+
+.architecture-destination > :is(.diagram-symbol, .pizza-symbol) {
+  color: var(--diagram-red);
+  font-size: 1.15rem;
+}
+
+.architecture-destination-name {
+  min-width: 0;
+}
+
+.architecture-destination-name code {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.65rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.architecture-outcome {
+  justify-self: start;
+  padding: 0.17rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--edge-surface);
+  color: var(--edge);
+  font-size: 0.65rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.architecture-code {
+  margin-top: 0.8rem;
+  padding: 0.65rem 0.75rem;
+  border-inline-start: 2px solid var(--diagram-red);
+  background: var(--paper);
+}
+
+.architecture-code-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
+}
+
+.architecture-code h3,
+.architecture-comparison caption {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.architecture-code-heading span {
+  color: var(--color-muted);
+  font-size: 0.69rem;
+  overflow-wrap: anywhere;
+}
+
+.architecture-code p {
+  margin-top: 0.25rem;
+  color: var(--color-muted);
+  font-size: 0.76rem;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.architecture-code pre {
+  margin-top: 0.5rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: white;
+  font-size: 0.73rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.architecture-code-cli {
+  margin-top: 0.6rem;
+}
+
+.architecture-code-cli summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.architecture-comparison {
+  width: 100%;
+  margin-top: 0.85rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  text-align: start;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.architecture-comparison caption {
+  padding-bottom: 0.35rem;
+  text-align: start;
+}
+
+.architecture-comparison :is(th, td) {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.architecture-comparison thead {
+  background: var(--paper);
+}
+
+.architecture-comparison thead th:first-child {
+  width: 29%;
+}
+
+.architecture-task-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.45rem;
+  margin-top: 0.6rem;
+  color: var(--diagram-green);
+  font-size: 0.72rem;
+  font-weight: 680;
+}
+
+.architecture-task-result .diagram-symbol {
+  color: var(--diagram-green);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 660px) {
+  .architecture-paths,
+  .architecture-paths[data-layout="mixed"],
+  .architecture-paths[data-layout="internal"] .architecture-workload-content {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.45rem;
+  }
+
+  .architecture-control .architecture-node {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.25rem;
+    text-align: center;
+  }
+
+  .architecture-control .architecture-node strong {
+    font-size: 0.7rem;
+  }
+
+  .architecture-control .architecture-node small {
+    font-size: 0.6rem;
+  }
+
+  .architecture-arrow small {
+    display: none;
+  }
+
+  .architecture-paths:not([data-layout="internal"])
+    > .architecture-workload::after,
+  .architecture-paths[data-layout="internal"]
+    .architecture-workload-content
+    > .architecture-node::after {
+    inset-inline-start: 0.5rem;
+    inset-block-start: 100%;
+    width: 1px;
+    height: 0.45rem;
+    border: 0;
+    border-inline-start: 1px solid var(--diagram-stroke);
+  }
+
+  .architecture-routes > li {
+    grid-template-columns: 1.45rem minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 430px) {
+  .architecture-destination {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.35rem;
+    row-gap: 0.25rem;
+  }
+
+  .architecture-outcome {
+    grid-column: 2;
+  }
+}

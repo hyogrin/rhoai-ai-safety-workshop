@@ -1,0 +1,17 @@
+**
+!pyproject.toml
+!uv.lock
+!src/
+!src/**
+!demo/
+!demo/__init__.py
+!demo/backend/
+!demo/backend/**
+!charts/
+!charts/compulsory-pizza/
+!charts/compulsory-pizza/app/
+!charts/compulsory-pizza/app/*.py
+!notebooks/
+!notebooks/fixtures/
+!notebooks/fixtures/customer-profile.json
+**/__pycache__/
