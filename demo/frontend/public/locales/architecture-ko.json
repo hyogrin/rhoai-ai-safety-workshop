@@ -37,6 +37,8 @@
   "comparison": {
     "title": "Pattern 1과 Pattern 2 비교",
     "criterion": "구분",
+    "residentHeader": "Pattern 1",
+    "toolHeader": "Pattern 2",
     "rows": [
       {
         "criterion": "주 에이전트 위치",

@@ -317,8 +317,8 @@ export function ArchitectureDiagram({
           <thead>
             <tr>
               <th scope="col">{copy.comparison.criterion}</th>
-              <th scope="col">Pattern 1</th>
-              <th scope="col">Pattern 2</th>
+              <th scope="col">{copy.comparison.residentHeader}</th>
+              <th scope="col">{copy.comparison.toolHeader}</th>
             </tr>
           </thead>
           <tbody>

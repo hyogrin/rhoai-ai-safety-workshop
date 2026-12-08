@@ -2,12 +2,26 @@ import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 import type { Action, RunView } from "@/lib/api";
 import diagramCopy from "@/public/locales/architecture-en.json";
+import diagramJa from "@/public/locales/architecture-ja.json";
 import diagramKo from "@/public/locales/architecture-ko.json";
+import diagramZhHans from "@/public/locales/architecture-zh-Hans.json";
 import copy from "@/public/locales/en.json";
+import ja from "@/public/locales/ja.json";
 import ko from "@/public/locales/ko.json";
+import zhHans from "@/public/locales/zh-Hans.json";
 
 const runPath = "/api/v1/workshop/run";
 const wait = { timeout: 135_000 };
+const translations = [
+  { code: "ja", label: "日本語", workshop: ja, architecture: diagramJa },
+  {
+    code: "zh-Hans",
+    label: "简体中文",
+    workshop: zhHans,
+    architecture: diagramZhHans,
+  },
+  { code: "ko", label: "한국어", workshop: ko, architecture: diagramKo },
+];
 
 async function status(request: APIRequestContext): Promise<RunView> {
   const response = await request.get(runPath);
@@ -53,7 +67,6 @@ test("defaults to English and switches languages without losing the current work
   await page.goto("/");
 
   const english = page.getByRole("button", { name: "English", exact: true });
-  const korean = page.getByRole("button", { name: "한국어", exact: true });
   const cartPrompt = page.locator("#prompt-draft");
   const checkoutPrompt = page.locator("#prompt-approve_pizza");
   const customOrder = "Pick pizzas for ten people.";
@@ -61,27 +74,33 @@ test("defaults to English and switches languages without losing the current work
   await expect(
     page.getByRole("heading", { name: copy.title, exact: true }),
   ).toBeVisible();
-  const llm = page.locator('[data-route="llm"]');
+  const menu = page.locator('[data-route="menu"]');
   await expect(
-    llm.getByText(diagramCopy.routes.llm.title, { exact: true }),
+    menu.getByText(diagramCopy.routes.menu.title, { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: copy.actions.draft.button }),
   ).toBeEnabled();
   await expect(cartPrompt).toHaveValue(copy.command.examples.draft);
   await cartPrompt.fill(customOrder);
-  await korean.click();
-  await expect(korean).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("html")).toHaveAttribute("lang", "ko");
-  await expect(page).toHaveTitle(`${ko.title} · ${ko.brand}`);
-  await expect(
-    page.getByRole("figure", { name: diagramKo.title }),
-  ).toBeVisible();
-  await expect(
-    llm.getByText(diagramKo.routes.llm.title, { exact: true }),
-  ).toBeVisible();
-  await expect(cartPrompt).toHaveValue(customOrder);
-  await expect(checkoutPrompt).toHaveValue(ko.command.examples.approve_pizza);
+  for (const { code, label, workshop, architecture } of translations) {
+    const button = page.getByRole("button", { name: label, exact: true });
+    await expect(button).toHaveAttribute("lang", code);
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveAttribute("lang", code);
+    await expect(page).toHaveTitle(`${workshop.title} · ${workshop.brand}`);
+    await expect(
+      page.getByRole("figure", { name: architecture.title }),
+    ).toBeVisible();
+    await expect(
+      menu.getByText(architecture.routes.menu.title, { exact: true }),
+    ).toBeVisible();
+    await expect(cartPrompt).toHaveValue(customOrder);
+    await expect(checkoutPrompt).toHaveValue(
+      workshop.command.examples.approve_pizza,
+    );
+  }
 
   const earlierActions: Action[] = [
     "draft",
@@ -178,18 +197,28 @@ test("defaults to English and switches languages without losing the current work
       .locator(".result-list")
       .getByText(copy.checks.delegated_checkout, { exact: true }),
   ).toBeVisible();
-  await korean.click();
-  await expect(
-    page.getByRole("heading", { name: ko.steps[4].title }),
-  ).toBeVisible();
-  await expect(stageFourTravel).toContainText(
-    diagramKo.routes.travelHealth.title,
-  );
-  await expect(
-    page
-      .locator(".result-list")
-      .getByText(ko.checks.delegated_checkout, { exact: true }),
-  ).toBeVisible();
+  for (const { label, workshop, architecture } of translations) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: workshop.steps[4].title }),
+    ).toBeVisible();
+    await expect(stageFourTravel).toContainText(
+      architecture.routes.travelHealth.title,
+    );
+    await expect(
+      page
+        .locator(".result-list")
+        .getByText(workshop.checks.delegated_checkout, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", {
+        name: architecture.comparison.toolHeader,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: workshop.verification.title }),
+    ).toContainText("oc -n sample get pod/default--task-language-test");
+  }
   await expect(
     page.getByText("정책을 지정해 생성", { exact: true }),
   ).toHaveCount(0);
@@ -202,10 +231,18 @@ test("defaults to English and switches languages without losing the current work
     page.getByText("mock-language-test", { exact: true }),
   ).toBeVisible();
 
-  await page.setViewportSize({ width: 320, height: 844 });
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBe(320);
+  for (const width of [320, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const { code, label } of translations) {
+      const button = page.getByRole("button", { name: label, exact: true });
+      await button.click();
+      await expect(button).toBeInViewport();
+      await expect(page.locator("html")).toHaveAttribute("lang", code);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBe(width);
+    }
+  }
 });
 
 test.describe("OpenShift workshop", () => {

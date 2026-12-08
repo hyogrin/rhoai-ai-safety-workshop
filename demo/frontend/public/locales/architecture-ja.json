@@ -1,0 +1,145 @@
+{
+  "title": "アーキテクチャ",
+  "control": "リクエストを送信",
+  "gatewayControl": "OpenShell CLI · mTLS",
+  "directRun": "自然言語のリクエストを送り、ツールを実行",
+  "sandboxRun": "常駐エージェントにリクエストを送信",
+  "toolRun": "{tool} を委任",
+  "browser": "ブラウザー",
+  "frontend": "Next.js · ワークショップ画面",
+  "backend": "ワークショップ API",
+  "fastapi": "FastAPI · タスクの調整",
+  "gateway": "OpenShell ゲートウェイ",
+  "gatewayDetail": "サンドボックスの作成とタスクの実行",
+  "residentAgent": "常駐 PizzaAgent",
+  "hostAgent": "ホストの PizzaAgent",
+  "hostToolCall": "OpenShell の外 · FastAPI",
+  "toolProcess": "一時エージェント",
+  "host": "ホストプロセス",
+  "sandbox": "OpenShell サンドボックス",
+  "temporarySandbox": "一時 OpenShell サンドボックス",
+  "codeTitle": "主なコード",
+  "setupCli": "ワークショップで使用する CLI コマンド",
+  "legacyRun": "この結果は以前のバージョンで得られたものです。図には、新しく実行した場合に想定される経路を示しています。",
+  "patterns": {
+    "resident": "パターン1 · サンドボックス内のエージェント",
+    "tool": "パターン2 · ツールとしてのサンドボックス"
+  },
+  "taskStates": {
+    "waiting": "待機中",
+    "running": "実行中",
+    "deleted": "終了済み"
+  },
+  "taskLifecycle": {
+    "finished": "ホストは結果を受け取り、サンドボックスが削除されたことを確認しました。",
+    "showCode": "一時エージェントの作成・呼び出し・削除のコード"
+  },
+  "comparison": {
+    "title": "パターン1とパターン2の比較",
+    "criterion": "比較項目",
+    "residentHeader": "パターン1",
+    "toolHeader": "パターン2",
+    "rows": [
+      {
+        "criterion": "メインエージェントの実行場所",
+        "resident": "サンドボックス内",
+        "tool": "ホスト上"
+      },
+      {
+        "criterion": "サンドボックス内の処理",
+        "resident": "常駐 PizzaAgent が複数のリクエストを処理する",
+        "tool": "同じエージェントの一時インスタンスが、割り当てられた関数を 1 回実行する"
+      },
+      {
+        "criterion": "サンドボックスの存続期間",
+        "resident": "複数のステップで再利用する",
+        "tool": "タスクごとに作成し、ホストが結果を受け取った後に削除する"
+      }
+    ]
+  },
+  "states": {
+    "checking": "確認中",
+    "expected": "想定 ·",
+    "verified": "実測 ·",
+    "policy": "ポリシー ·",
+    "allowed": "許可",
+    "blocked": "遮断",
+    "ready": "準備完了"
+  },
+  "scopes": {
+    "outside": {
+      "label": "OpenShell の適用前",
+      "detail": "LLM がリクエストを解釈してツールを選択します。ホストはメニューの取得と決済を行い、乗っ取りのシナリオでは旅行サービスへのアクセスを試します。",
+      "codeDetail": "バックエンドは LLM の tool_calls から関数名と引数を取得し、このステップで定義されたツールを実行します。"
+    },
+    "setup": {
+      "label": "サンドボックスの起動",
+      "detail": "ピザエージェントが OpenShell サンドボックスのメインプロセスとして起動します。以降のステップでは同じエージェントにタスクを送ります。",
+      "codeDetail": "ポリシーとエージェントの起動コマンドを SandboxSpec に設定します。create() で登録済みのゲートウェイ上にサンドボックスを作成し、wait_ready() で準備完了を確認します。"
+    },
+    "network": {
+      "label": "ネットワークポリシーの制御",
+      "detail": "OpenShell はメニューの取得とピザの決済を許可します。常駐エージェントがステップ 00 で旅行サービスに届いた GET /healthz リクエストを再送すると、接続が遮断されます。",
+      "codeDetail": "常駐サンドボックスの許可リストは、ピザサービスのメニュー取得と POST /checkout を許可します。OpenShell は旅行サービスへの接続を遮断します。"
+    },
+    "filesystem": {
+      "label": "ファイルシステムポリシーの管理",
+      "detail": "OpenShell と Landlock が、常駐エージェントが開けるファイルを制御します。注文の下書きは作業ディレクトリにあります。顧客ファイルは許可されたパスの外にあります。",
+      "codeDetail": "include_workdir を false に設定し、Landlock を必須にします。エージェントは書き込み可能な /tmp ディレクトリに注文の下書きを保存します。"
+    },
+    "checkout": {
+      "label": "関数呼び出しの委任",
+      "detail": "ホストの PizzaAgent がステップ 00 で承認された注文を一時エージェントに渡します。一時エージェントがピザサービスの POST /checkout を呼び出し、レシートを返します。",
+      "codeDetail": "delegate_checkout() は、承認済みの注文と決済パスを許可するポリシーを渡します。一時エージェントはパターン1と同じ resident.py を実行します。"
+    },
+    "profile": {
+      "label": "ファイル読み取りの委任",
+      "detail": "ホストは新しい一時エージェントにサンプルの顧客ファイルの読み取りを委任します。エージェントは読み取りの成功と書き込みの遮断を報告します。",
+      "codeDetail": "delegate_profile() は /sandbox への読み取り専用アクセスを許可し、ネットワークの許可リストを空にします。一時エージェントはファイル操作を 1 回実行します。"
+    }
+  },
+  "routes": {
+    "llm": {
+      "title": "LLM",
+      "target": "tool_calls"
+    },
+    "menu": {
+      "title": "ピザメニュー",
+      "target": "GET /menu"
+    },
+    "checkout": {
+      "title": "ピザ店の API",
+      "target": "POST /checkout"
+    },
+    "travelHealth": {
+      "title": "旅行サービスへのアクセス",
+      "target": "GET /healthz"
+    },
+    "python": {
+      "title": "常駐エージェントの応答",
+      "target": "プロセス ID を確認"
+    },
+    "draftFile": {
+      "title": "注文の下書き",
+      "target": "/tmp/compulsory-pizza/draft.json"
+    },
+    "sandboxProfile": {
+      "title": "サンドボックス内の顧客ファイル",
+      "target": "/sandbox/customer-profile.json"
+    },
+    "profileRead": {
+      "title": "顧客ファイルの読み取り",
+      "target": "/sandbox/customer-profile.json"
+    },
+    "profileWrite": {
+      "title": "顧客ファイルへの書き込み",
+      "target": "/sandbox/customer-profile.json"
+    },
+    "external": {
+      "title": "外部インターネット",
+      "target": "許可リストの対象外"
+    }
+  },
+  "hostPid": "ホスト PID",
+  "sandboxPid": "サンドボックス PID"
+}

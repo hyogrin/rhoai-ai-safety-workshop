@@ -25,6 +25,18 @@ body {
   font-family: var(--font-sans);
 }
 
+:is(body, .language-switch button):lang(ja) {
+  font-family:
+    Inter, "Hiragino Sans", "Yu Gothic", Meiryo, "Noto Sans CJK JP",
+    "Noto Sans JP", system-ui, sans-serif;
+}
+
+:is(body, .language-switch button):lang(zh-Hans) {
+  font-family:
+    Inter, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC",
+    system-ui, sans-serif;
+}
+
 button {
   cursor: pointer;
 }
@@ -63,6 +75,7 @@ button:disabled {
   padding-inline: 0.6rem;
   border-radius: 5px;
   color: var(--color-muted);
+  font-family: var(--font-sans);
   font-size: 0.8rem;
   font-weight: 700;
   white-space: nowrap;
@@ -616,14 +629,15 @@ button:disabled {
   }
 }
 
-@media (max-width: 420px) {
-  .intro {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    margin-bottom: 1rem;
-  }
+@media (max-width: 540px) {
   .top-bar {
-    height: 58px;
+    height: auto;
+  }
+  .top-bar .shell {
+    min-height: 58px;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    padding-block: 0.4rem;
   }
   .brand {
     gap: 0.4rem;
@@ -631,6 +645,14 @@ button:disabled {
   }
   .language-switch button {
     padding-inline: 0.5rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .intro {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    margin-bottom: 1rem;
   }
   .step-link {
     padding: 0.25rem;

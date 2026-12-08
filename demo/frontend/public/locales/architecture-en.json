@@ -37,6 +37,8 @@
   "comparison": {
     "title": "Pattern 1 and Pattern 2 compared",
     "criterion": "Aspect",
+    "residentHeader": "Pattern 1",
+    "toolHeader": "Pattern 2",
     "rows": [
       {
         "criterion": "Main agent location",

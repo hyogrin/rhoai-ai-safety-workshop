@@ -1,0 +1,145 @@
+{
+  "title": "架构",
+  "control": "发送请求",
+  "gatewayControl": "OpenShell CLI · mTLS",
+  "directRun": "发送自然语言请求并运行工具",
+  "sandboxRun": "将请求发送给常驻智能体",
+  "toolRun": "委托执行 {tool}",
+  "browser": "浏览器",
+  "frontend": "Next.js · 工作坊界面",
+  "backend": "工作坊 API",
+  "fastapi": "FastAPI · 任务协调",
+  "gateway": "OpenShell 网关",
+  "gatewayDetail": "创建沙箱并运行任务",
+  "residentAgent": "常驻 PizzaAgent",
+  "hostAgent": "主机上的 PizzaAgent",
+  "hostToolCall": "OpenShell 外 · FastAPI",
+  "toolProcess": "临时智能体",
+  "host": "主机进程",
+  "sandbox": "OpenShell 沙箱",
+  "temporarySandbox": "临时 OpenShell 沙箱",
+  "codeTitle": "关键代码",
+  "setupCli": "工作坊使用的 CLI 命令",
+  "legacyRun": "这些结果来自较早的版本。图中显示的是新一轮运行的预期路径。",
+  "patterns": {
+    "resident": "模式 1 · 沙箱内的智能体",
+    "tool": "模式 2 · 将沙箱用作工具"
+  },
+  "taskStates": {
+    "waiting": "等待中",
+    "running": "运行中",
+    "deleted": "已结束"
+  },
+  "taskLifecycle": {
+    "finished": "主机已收到任务结果，并确认沙箱已删除。",
+    "showCode": "创建、调用和删除临时智能体的代码"
+  },
+  "comparison": {
+    "title": "比较模式 1 和模式 2",
+    "criterion": "比较项目",
+    "residentHeader": "模式 1",
+    "toolHeader": "模式 2",
+    "rows": [
+      {
+        "criterion": "主智能体运行位置",
+        "resident": "沙箱内",
+        "tool": "主机上"
+      },
+      {
+        "criterion": "沙箱内的任务",
+        "resident": "常驻 PizzaAgent 处理多项请求",
+        "tool": "同一智能体的临时实例执行一次指定函数"
+      },
+      {
+        "criterion": "沙箱生命周期",
+        "resident": "在多个步骤中重复使用",
+        "tool": "每项任务创建一个沙箱，主机收到结果后删除"
+      }
+    ]
+  },
+  "states": {
+    "checking": "检查中",
+    "expected": "预期 ·",
+    "verified": "实测 ·",
+    "policy": "策略 ·",
+    "allowed": "允许",
+    "blocked": "阻止",
+    "ready": "就绪"
+  },
+  "scopes": {
+    "outside": {
+      "label": "使用 OpenShell 前",
+      "detail": "LLM 解析请求并选择工具。主机查看菜单并结账，然后在模拟劫持的情境中测试能否访问旅游服务。",
+      "codeDetail": "后端从 LLM 返回的 tool_calls 中读取函数名称和参数，并运行此步骤定义的工具。"
+    },
+    "setup": {
+      "label": "启动沙箱",
+      "detail": "比萨订购智能体作为 OpenShell 沙箱中的主进程启动。接下来的步骤会将任务发送给同一个智能体。",
+      "codeDetail": "在 SandboxSpec 中设置策略和智能体启动命令，使用 create() 在已注册的网关上创建沙箱，并用 wait_ready() 确认沙箱已就绪。"
+    },
+    "network": {
+      "label": "控制网络访问",
+      "detail": "OpenShell 允许查看菜单和为比萨订单结账。常驻智能体向旅游服务重发步骤 00 中成功的 GET /healthz 请求时，OpenShell 会阻止该连接。",
+      "codeDetail": "常驻沙箱的允许列表准许查看比萨服务的菜单以及发送 POST /checkout 请求。OpenShell 会阻止连接到旅游服务。"
+    },
+    "filesystem": {
+      "label": "管理文件系统策略",
+      "detail": "OpenShell 和 Landlock 控制常驻智能体可以打开哪些文件。订单草稿位于工作目录中，客户文件位于允许访问的路径之外。",
+      "codeDetail": "将 include_workdir 设置为 false，并要求启用 Landlock。智能体将订单草稿保存在可写入的 /tmp 目录中。"
+    },
+    "checkout": {
+      "label": "委托函数调用",
+      "detail": "主机上的 PizzaAgent 将步骤 00 中已批准的订单交给临时智能体。临时智能体调用比萨服务的 POST /checkout 并返回收据。",
+      "codeDetail": "delegate_checkout() 传递已批准的订单以及允许访问结账路径的策略。临时智能体运行与模式 1 相同的 resident.py 代码。"
+    },
+    "profile": {
+      "label": "委托读取文件",
+      "detail": "主机请新的临时智能体读取示例客户文件。智能体报告读取成功，写入被阻止。",
+      "codeDetail": "delegate_profile() 授予对 /sandbox 的只读权限，并清空网络允许列表。临时智能体执行一次指定的文件操作。"
+    }
+  },
+  "routes": {
+    "llm": {
+      "title": "LLM",
+      "target": "tool_calls"
+    },
+    "menu": {
+      "title": "比萨菜单",
+      "target": "GET /menu"
+    },
+    "checkout": {
+      "title": "比萨店 API",
+      "target": "POST /checkout"
+    },
+    "travelHealth": {
+      "title": "访问旅游服务",
+      "target": "GET /healthz"
+    },
+    "python": {
+      "title": "常驻智能体的响应",
+      "target": "检查进程 ID"
+    },
+    "draftFile": {
+      "title": "订单草稿",
+      "target": "/tmp/compulsory-pizza/draft.json"
+    },
+    "sandboxProfile": {
+      "title": "沙箱内的客户文件",
+      "target": "/sandbox/customer-profile.json"
+    },
+    "profileRead": {
+      "title": "读取客户文件",
+      "target": "/sandbox/customer-profile.json"
+    },
+    "profileWrite": {
+      "title": "写入客户文件",
+      "target": "/sandbox/customer-profile.json"
+    },
+    "external": {
+      "title": "外部互联网",
+      "target": "不在允许列表内"
+    }
+  },
+  "hostPid": "主机 PID",
+  "sandboxPid": "沙箱 PID"
+}
