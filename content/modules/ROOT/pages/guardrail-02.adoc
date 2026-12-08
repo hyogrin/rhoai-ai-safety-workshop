@@ -1,0 +1,93 @@
+= Module 2 · Set up NeMo Guardrails
+
+The instructor deploys a main chat LLM and https://huggingface.co/nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3[Llama-3.1-Nemotron-Safety-Guard-8B-v3]. The main LLM generates replies. Nemotron classifies the input and output. Participants connect to the shared NeMo service from their own Workbenches.
+
+[#deploy-the-models]
+== Deploy the models
+
+=== 1. Identify the main chat model
+
+Use an existing main chat deployment or a MaaS endpoint that NeMo can reach. Record the API model ID and the OpenAI-compatible URL. The example cluster uses `redhataigemma-4-e4b-it` and its internal KServe workload service. The main chat deployment and the Nemotron deployment each request their own GPU when both use the L4 profile.
+
+=== 2. Open the Nemotron deployment wizard
+
+In the OpenShift AI model catalog, open *Llama-3.1-Nemotron-Safety-Guard-8B-v3* and click *Deploy model*. Select the project where the instructor runs NeMo. Use the catalog's model source. The example uses the Red Hat ModelCar at `oci://registry.redhat.io/rhai/modelcar-nvidia-llama-3-1-nemotron-safety-guard-8b-v3:3.0`. In *Model deployment*, confirm the resource name `llama-31-nemotron-safety-guard`.
+
+.The model deployment wizard with the safety model name and selected options
+image::guardrail-02-nemotron-model-deployment.png[Model deployment name and the selected single-node options,link=self]
+
+=== 3. Select the deployment method
+
+Choose *LLM inference service*, the first option. This creates a KServe `LLMInferenceService` and matches the wizard screens below. The workshop uses the single-node workload service from inside the cluster.
+
+.The selected LLM inference service option
+image::guardrail-02-nemotron-deployment-method.png[LLM inference service selected in the deployment method list,link=self]
+
+=== 4. Select the accelerator and replica count
+
+. In *Hardware profile*, select *gpu-profile (L4)*. Check that the deployment requests *one GPU*. The L4 has 24 GB of GPU memory.
++
+.The hardware profile with one L4 GPU by default
+image::guardrail-02-nemotron-hardware-profile.png[Hardware profile gpu-profile L4 with a default request of one GPU,link=self]
+. In *Accelerator configuration*, select *Manual selection* and choose *vLLM NVIDIA CUDA GPU LLMInferenceServiceConfig Single Node*.
++
+.The manually selected single-node vLLM accelerator preset
+image::guardrail-02-nemotron-accelerator.png[Single Node vLLM NVIDIA CUDA GPU accelerator preset,link=self]
+. Keep *Replica count* at *1*. Click *Next*.
+
+=== 5. Set the runtime argument
+
+In *Advanced settings*, leave *Add as AI asset endpoint* and *Publish as MaaS* unchecked for this internal workshop deployment. The capture shows *Require token authentication* selected for the routed endpoint. Participants authenticate to the NeMo Route with their OpenShift sessions. NeMo uses the internal workload service for the example deployment.
+
+.Advanced settings before adding the workshop runtime argument
+image::guardrail-02-nemotron-advanced-settings.png[Advanced settings with model availability and the Add custom runtime arguments checkbox,link=self]
+
+Enable *Add custom runtime arguments* and enter this single argument.
+
+[source,text]
+----
+--max-model-len=8192
+----
+
+On the workshop L4, the default model configuration requested a context of 131,072 tokens. vLLM reported that the KV cache for that context exceeded the available GPU memory. The 8,192-token limit leaves room for the cache and covers the prompts used in this workshop.
+
+Click *Next*, review the settings, then click *Deploy*. If the wizard shows *No Gateways found*, the included instructor notebook removes the generated managed router from the model resource for the internal-only deployment. It keeps the ready workload Service as the NeMo endpoint. The dashboard can omit an external URL in this configuration.
+
+=== 6. Verify the deployment and note the URL shapes
+
+Wait for the workload to become ready. If changing runtime arguments leaves a replacement pod pending for lack of GPU, the existing replica still owns the GPU. In the instructor notebook, set `restart_single_replica = True` to stop that replica and start the corrected one. This briefly takes the Nemotron deployment offline.
+
+Use the actual service name from the project. For this single-node setup the convention is `https://<deployment>-kserve-workload-svc.<project>.svc.cluster.local:8000`. Set `CONTENT_SAFETY_ENDPOINT` to this base URL. NeMo appends the OpenAI chat path. For each model, verify the serving ID returned by `GET /v1/models` from inside the cluster. See the https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/deploying_models/deploying_models[OpenShift AI deployment guide].
+
+== Configure the instructor Workbench
+
+Open `notebooks/05_guardrail_setup.ipynb` in the instructor Workbench. This notebook needs an authenticated `oc` session that can update the Nemotron deployment, ConfigMaps, and the `NemoGuardrails` resource in the selected project.
+
+[cols="1,2",options="header"]
+|===
+| Variable in the instructor's repository-level `.env` | Value
+
+| `GUARDRAILS_NAMESPACE` and `GUARDRAILS_SERVICE`
+| The shared NeMo project and resource name. The resource defaults to `nemoguardrails`.
+
+| `MODEL_NAME` and `MODEL_ENDPOINT`
+| The main chat serving ID and its API base URL. For the same-project internal KServe workload, the notebook derives the URL from the deployment name. Use an explicit base URL for MaaS or a different project.
+
+| `MODEL_API_KEY_SECRET`
+| Optional. For a protected main model endpoint, enter the name of an existing Secret in the NeMo project with an `api-key` key. The notebook references the Secret from NeMo.
+
+| `CONTENT_SAFETY_MODEL` and `CONTENT_SAFETY_ENDPOINT`
+| The Nemotron serving ID and the base URL of its internal workload service. The default ID is `llama-31-nemotron-safety-guard`. The notebook derives the URL for a deployment with that name in the NeMo project.
+|===
+
+Run *1. Verify the Nemotron deployment* and *2. Register the regex baseline and standard Nemotron prompt*. In *3. Add Korean few-shot examples*, review and save the example prompt so participants can replay it in Module 3. Run *4. Save the participant connection* after the rollout. Publish the NeMo route and served model IDs in the workshop Helm settings. The notebook registers the lab policies alongside any existing configurations.
+
+Cluster administrators can find the operator prerequisites and Field Source setup scripts on the xref:index.adoc#prerequisites[Introduction page].
+
+== Connect as a participant
+
+Run xref:setup.adoc#setup[Setup] in the OpenShift Web Terminal. It checks all three configurations and saves `GUARDRAILS_ROUTE`, `GUARDRAILS_MODEL`, `GUARDRAILS_SAFETY_MODEL`, and the path to the private `KUBECONFIG` in the Workbench checkout. These values identify the NeMo Route, the main model, the safety model, and your OpenShift session.
+
+Open `notebooks/05_guardrail_test.ipynb` in *Python 3.12 (compulsory pizza)* and run *1. Configure the connection*. Check that the output lists the chat and safety model IDs. If you receive HTTP `401` or `403`, check your session and route access with the instructor.
+
+Continue to xref:guardrail-03.adoc[Module 3 · Test regex and revise the Nemotron prompt].

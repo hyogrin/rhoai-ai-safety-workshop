@@ -4,9 +4,17 @@ import { useEffect, useState } from "react";
 import { ActionPanel } from "@/components/workshop/ActionPanel";
 import { ArchitectureDiagram } from "@/components/workshop/architecture/ArchitectureDiagram";
 import { DiagramIcon } from "@/components/workshop/architecture/DiagramIcon";
+import { NetworkTestRequests } from "@/components/workshop/steps/NetworkTestRequests";
 import { OrderStep } from "@/components/workshop/steps/OrderStep";
+import { SandboxActionInput } from "@/components/workshop/steps/SandboxActionInput";
 import { TaskVerificationPanel } from "@/components/workshop/steps/TaskVerificationPanel";
-import { ApiError, getRun, resetRun, submitAction } from "@/lib/api";
+import {
+  ApiError,
+  getIdentity,
+  getRun,
+  resetRun,
+  submitAction,
+} from "@/lib/api";
 import type { Action, ActionRequest, RunView } from "@/lib/api";
 import { defaultLanguage, languageOptions, locales } from "@/lib/locales";
 import type { Language } from "@/lib/locales";
@@ -16,26 +24,48 @@ const actionGroups: readonly (readonly Action[])[] = [
   ["setup_sandbox"],
   ["check_network"],
   ["check_filesystem"],
-  ["update_network"],
-  ["grant_profile"],
+  ["update_network", "check_delegated_travel"],
+  ["grant_profile", "check_delegated_profile_write"],
 ];
+
+const introductionTopics = [
+  { id: "pizza", icon: "pizza" },
+  { id: "openshell", icon: "terminal" },
+  { id: "guardrails", icon: "shield" },
+] as const;
 
 export function WorkshopWizard() {
   const [language, setLanguage] = useState<Language>(defaultLanguage);
   const { workshop: copy, architecture } = locales[language];
   const errorLabels: Record<string, string> = copy.errors;
   const [run, setRun] = useState<RunView | null>(null);
+  const [username, setUsername] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  const [started, setStarted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [connectionLost, setConnectionLost] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const poll = !run || !!run.running_action || run.resetting;
+  const loginRequired = run?.error?.code === "openshift_login_required";
 
   useEffect(() => {
     document.documentElement.lang = language;
     document.title = `${copy.title} · ${copy.brand}`;
   }, [language, copy.title, copy.brand]);
+
+  useEffect(() => {
+    if (loginRequired) return;
+    const controller = new AbortController();
+
+    async function readIdentity() {
+      const identity = await getIdentity(controller.signal).catch(() => null);
+      if (!controller.signal.aborted) setUsername(identity?.username ?? null);
+    }
+
+    void readIdentity();
+    return () => controller.abort();
+  }, [loginRequired, refresh]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,8 +80,12 @@ export function WorkshopWizard() {
         if (status.running_action || status.resetting) {
           timer = window.setTimeout(readStatus, 900);
         }
-      } catch {
+      } catch (error) {
         if (controller.signal.aborted) return;
+        if (error instanceof ApiError && error.status === 401) {
+          window.location.assign(new URL("/api/v1/workshop/auth/login", window.location.origin));
+          return;
+        }
         setConnectionLost(true);
         timer = window.setTimeout(readStatus, 2000);
       }
@@ -72,6 +106,7 @@ export function WorkshopWizard() {
       setConnectionLost(false);
       if (reset) {
         setSelected(0);
+        setStarted(false);
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
@@ -87,25 +122,32 @@ export function WorkshopWizard() {
 
   const nextAction = run?.next_action;
   const currentStep = nextAction
-    ? actionGroups.findIndex((actions) => actions.includes(nextAction))
+    ? actionGroups.findIndex((actions) => actions.includes(nextAction)) + 1
     : run
-      ? actionGroups.length - 1
-      : 0;
-  const index = Math.min(selected ?? currentStep, currentStep);
-  const step = copy.steps[index];
-  const passed = actionGroups.map((actions) =>
-    actions.every((action) =>
-      run?.results.some((result) => result.action === action),
+      ? actionGroups.length
+      : 1;
+  const index = Math.min(selected ?? (run?.id ? currentStep : 0), currentStep);
+  const modules = [copy.introduction, ...copy.steps];
+  const step = copy.steps[index - 1];
+  const heading = step ?? copy.introduction;
+  const passed = [
+    started || !!run?.id,
+    ...actionGroups.map((actions) =>
+      actions.every((action) =>
+        run?.results.some((result) => result.action === action),
+      ),
     ),
-  );
+  ];
   const finished = passed.filter(Boolean).length;
+  const statusStep = passed[0] ? currentStep : 0;
   const busy = submitting || !!run?.running_action || !!run?.resetting;
-  const moduleAction = actionGroups[index][0];
+  const actions = actionGroups[index - 1] ?? [];
   const delegated =
-    moduleAction === "update_network" || moduleAction === "grant_profile";
+    actions.includes("update_network") || actions.includes("grant_profile");
 
   function selectStep(stepIndex: number) {
     setSelected(stepIndex);
+    if (stepIndex > 0) setStarted(true);
     document.getElementById("active-step")?.scrollIntoView({ block: "start" });
   }
 
@@ -117,29 +159,37 @@ export function WorkshopWizard() {
   return (
     <>
       <header className="top-bar">
-        <div className="shell flex h-full items-center justify-between gap-3">
+        <div className="shell">
           <div className="brand">
             <span className="brand-mark" aria-hidden="true">
               <DiagramIcon name="pizza" />
             </span>
             <span>{copy.brand}</span>
           </div>
-          <div
-            className="language-switch"
-            role="group"
-            aria-label={copy.language}
-          >
-            {languageOptions.map(({ code, label }) => (
-              <button
-                key={code}
-                type="button"
-                lang={code}
-                aria-pressed={language === code}
-                onClick={() => setLanguage(code)}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="top-bar-actions">
+            <div
+              className="language-switch"
+              role="group"
+              aria-label={copy.language}
+            >
+              {languageOptions.map(({ code, label }) => (
+                <button
+                  key={code}
+                  type="button"
+                  lang={code}
+                  aria-pressed={language === code}
+                  onClick={() => setLanguage(code)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {username && !loginRequired && (
+              <span className="workshop-username">
+                <span className="sr-only">{copy.signedInAs} </span>
+                <bdi>{username}</bdi>
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -199,20 +249,20 @@ export function WorkshopWizard() {
             <div className="stepper-header">
               <span>{copy.progress}</span>
               <span>
-                {finished} / {actionGroups.length}
+                {finished} / {modules.length}
               </span>
             </div>
             <progress
               className="progress"
               aria-label={copy.progress}
               value={finished}
-              max={actionGroups.length}
+              max={modules.length}
             />
             <ol>
-              {copy.steps.map((entry, stepIndex) => {
+              {modules.map((entry, stepIndex) => {
                 const status = passed[stepIndex]
                   ? "passed"
-                  : stepIndex === currentStep
+                  : stepIndex === statusStep
                     ? run?.running_action
                       ? "running"
                       : run?.error
@@ -220,7 +270,7 @@ export function WorkshopWizard() {
                         : "current"
                     : "waiting";
                 return (
-                  <li key={actionGroups[stepIndex][0]}>
+                  <li key={stepIndex}>
                     <button
                       type="button"
                       className="step-link"
@@ -229,7 +279,7 @@ export function WorkshopWizard() {
                       onClick={() => selectStep(stepIndex)}
                     >
                       <span className="step-number">
-                        {String(stepIndex).padStart(2, "0")}
+                        {stepIndex + 1}
                       </span>
                       <span className="step-label">
                         <span>{entry.shortTitle}</span>
@@ -248,21 +298,48 @@ export function WorkshopWizard() {
             aria-labelledby="step-title"
           >
             <div className="step-intro">
-              <h2 id="step-title">{step.title}</h2>
-              <p>{step.description}</p>
+              <h2 id="step-title">{heading.title}</h2>
+              <p>{heading.description}</p>
             </div>
-            <ArchitectureDiagram
-              key={index}
-              copy={architecture}
-              stage={index}
-              run={run}
-            />
-            {!run && (
+            {index === 0 ? (
+              <div className="demo-introduction">
+                <ul className="introduction-topics" role="list">
+                  {introductionTopics.map(({ id, icon }) => (
+                    <li key={id} data-topic={id}>
+                      <span className="introduction-topic-icon">
+                        <DiagramIcon name={icon} />
+                      </span>
+                      <span>{copy.introduction.topics[id]}</span>
+                    </li>
+                  ))}
+                </ul>
+                <ul className="introduction-activities">
+                  {copy.introduction.activities.map((activity) => (
+                    <li key={activity}>{activity}</li>
+                  ))}
+                </ul>
+                <button
+                  className="button-primary"
+                  type="button"
+                  onClick={() => selectStep(1)}
+                >
+                  {copy.introduction.start} <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            ) : (
+              <ArchitectureDiagram
+                key={index}
+                copy={architecture}
+                stage={index - 1}
+                run={run}
+              />
+            )}
+            {index !== 0 && !run && (
               <p className="text-sm text-muted" role="status">
                 {copy.loading}
               </p>
             )}
-            {run && index === 0 && (
+            {run && index === 1 && (
               <OrderStep
                 key={run.resetting ? "resetting" : "ready"}
                 copy={copy}
@@ -272,8 +349,8 @@ export function WorkshopWizard() {
               />
             )}
             {run &&
-              index !== 0 &&
-              actionGroups[index].map((action) => (
+              index > 1 &&
+              actions.map((action) => (
                 <ActionPanel
                   key={action}
                   copy={copy}
@@ -281,12 +358,27 @@ export function WorkshopWizard() {
                   run={run}
                   submitting={submitting || connectionLost}
                   onRun={() => submit({ action })}
-                />
+                >
+                  {action === "check_network" ? (
+                    <NetworkTestRequests
+                      copy={copy}
+                      routes={architecture.routes}
+                      results={run.results}
+                    />
+                  ) : (
+                    <SandboxActionInput
+                      action={action}
+                      copy={copy}
+                      architecture={architecture}
+                      results={run.results}
+                    />
+                  )}
+                </ActionPanel>
               ))}
-            {passed[index] && (
+            {step && passed[index] && (
               <div className="step-footer">
                 <p>{step.takeaway}</p>
-                {index < actionGroups.length - 1 ? (
+                {index < modules.length - 1 ? (
                   <button
                     className="button-primary"
                     type="button"
@@ -303,12 +395,8 @@ export function WorkshopWizard() {
             )}
             {delegated && (
               <TaskVerificationPanel
-                copy={copy.verification}
-                completed={passed[index]}
-                verification={
-                  run?.results.find((result) => result.action === moduleAction)
-                    ?.verification
-                }
+                copy={copy}
+                results={run?.results.filter((result) => actions.includes(result.action)) ?? []}
               />
             )}
           </section>

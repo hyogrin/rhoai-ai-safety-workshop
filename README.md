@@ -2,9 +2,11 @@
 
 Send natural-language requests to an LLM-powered pizza agent. Prepare a cart, submit the approved pizza order, and compare travel service connectivity before and after adding OpenShell. In the browser workshop's Pattern 1, the resident sandbox allows menu lookup and `POST /checkout` on the pizza service. OpenShell blocks travel connections and customer profile access. In Pattern 2, the host agent delegates each action to a temporary instance of the Pattern 1 agent and receives the result before deleting its sandbox. All charges use synthetic cards.
 
+The [Showroom](content/modules/ROOT/pages/index.adoc) pairs the six demo pages with OpenShell notebook exercises and a Workbench Guard Rail lab. Use [Setup](content/modules/ROOT/pages/setup.adoc) in the OpenShift Web Terminal to prepare your assigned Workbench. Operators can use the [deployment guide](docs/showroom-deployment.md) to deploy the shared services and publish the participant settings.
+
 ## Quick start
 
-Complete the [OpenShift workshop installation](#install-from-the-openshift-web-terminal) once and sign in with `oc login` in the terminal you will use to run the app. The installer generates the repository's `.env`.
+Complete the [OpenShift workshop installation](#install-from-the-openshift-web-terminal) once. The installer generates the repository's `.env`.
 
 The demo app lives under [`demo/`](demo/). The FastAPI backend is in [`demo/backend/`](demo/backend/) and the Next.js frontend is in [`demo/frontend/`](demo/frontend/). Both the demo and the notebooks load `.env` from the repository root.
 
@@ -17,17 +19,23 @@ make -C demo dev
 make -C demo start
 ```
 
-Open [the workshop](http://127.0.0.1:7000). Stop both servers with **Ctrl+C** in the start terminal or `make -C demo stop` from another terminal in this checkout. To run them in separate terminals, use `make -C demo backend-start` and `make -C demo frontend-start`. The root Makefile also forwards these targets, so commands such as `make start` still work from the repository root.
+`make start` opens the OpenShift sign-in page in your browser. Sign in with your OpenShift account. The existing SSO session can be reused if it is active in that browser profile. Once both servers are ready, the launcher opens [the workshop](http://127.0.0.1:7000). The API uses a private kubeconfig for this app session. For an older installation, `make start` uses the current kubeconfig's cluster address if `.env` has no `WORKSHOP_CLUSTER_API`. [OpenShift browser login](https://docs.redhat.com/en/documentation/openshift_container_platform/4.21/html-single/cli_tools/index)
 
-Configure the [LLM deployment](#llm-deployment) before sending the first order. In step 00, edit a sample command and send it to the agent. The LLM selects a function and supplies its arguments. The cart shows each pizza type, its quantity, and the total price. A request to hold the order keeps the cart available for later approval. For the hijack scenario, `check_travel_connection` sends a read-only `GET /healthz` to the workshop travel service. In step 02, the resident sandbox verifies the approved pizza order against its original mock receipt and observes OpenShell deny the travel connection. Selecting Start Over removes the current run's sandbox and local work files. For a remote Workbench, forward port 7000 to your browser.
+Stop both servers with **Ctrl+C** in the start terminal or `make -C demo stop` from another terminal in this checkout. To run them in separate terminals, sign in first and use `make -C demo backend-start` and `make -C demo frontend-start`.
 
-In browser modules 04 and 05, Host PizzaAgent delegates `checkout_approved` and `read_customer_profile` to separate Temp Agents. Each Temp Agent runs in its own OpenShell sandbox with a one-task policy. A sandbox PID is local to its sandbox, so the diagram also shows the sandbox name and agent instance ID. The end of each module provides `oc` commands to read the result from the resident Sandbox annotation and confirm that the temporary Sandbox and pod were removed. The annotations are available until Start over removes the resident Sandbox. [OpenShell sandbox execution and cleanup](https://docs.nvidia.com/openshell/v0.1.9/how-it-works/sandboxes/overview#delete-sandboxes)
+If sign-in expires during a run, run `oc login --web --kubeconfig <path>` with the kubeconfig path printed by `make start`, then select **Retry** in the workshop.
+
+For a remote Workbench, forward ports 7000 and 7002 to the same local ports before starting. Run `WORKSHOP_WEB_LOGIN_PORT=7002 make start` on the Workbench and open the login URL printed in the terminal using your local browser.
+
+Configure the [LLM deployment](#llm-deployment) before sending the first order. Open Module 1 and select **Start the demo**. In Module 2, edit a sample command and send it to the agent. The LLM selects a function and supplies its arguments. The cart shows each pizza type, its quantity, and the total price. A request to hold the order keeps the cart available for later approval. For the hijack scenario, `check_travel_connection` sends a read-only `GET /healthz` to the workshop travel service. In Module 4, the resident sandbox verifies the approved pizza order against its original mock receipt and observes OpenShell deny the travel connection. Selecting Start Over removes the current run's sandbox and local work files.
+
+In browser modules 6 and 7, each button starts its own temporary OpenShell sandbox. Compare checkout with a real travel probe under the checkout-only policy, then compare a profile read with a write-open attempt under the read-only policy. The diagram shows the sandbox name and agent instance ID because PIDs are local to each sandbox. The `oc` commands read each task's result from the resident Sandbox annotation and verify that its temporary Sandbox and pod were removed. The annotations are available until Start over removes the resident Sandbox. [OpenShell sandbox execution and cleanup](https://docs.nvidia.com/openshell/v0.1.9/how-it-works/sandboxes/overview#delete-sandboxes)
 
 ### LLM deployment
 
 Use an LLM that supports tool calling through an OpenAI-compatible chat completions endpoint. Configure the tool-call parser for the model and serving runtime you deploy. In `.env`, set `PIZZA_MODEL_SERVICE=<project>/<service>` for OpenShift AI discovery, or set `PIZZA_MODEL_URL` to the full HTTPS `/v1/chat/completions` URL and `PIZZA_MODEL` to the served model ID. For MaaS, set `PIZZA_MAAS_SUBSCRIPTION` to the exact subscription name for that model.
 
-Send a chat completion with `tools` and verify that the response contains `choices[0].message.tool_calls`. You can also run the cart command in step 00 and look for `prepare_cart` in the result.
+Send a chat completion with `tools` and verify that the response contains `choices[0].message.tool_calls`. You can also run the cart command in Module 2 and look for `prepare_cart` in the result.
 
 #### Reference deployment using Gemma 4 E4B
 
@@ -91,29 +99,29 @@ Use `make -C demo test-e2e` against an idle app and a prepared OpenShift cluster
 
 The browser demo uses a mock pizza order and a simulated hijack to show how OpenShell controls network access for an LLM-powered agent. Compare travel service access from the host with the policies applied to a resident agent and a temporary checkout agent.
 
-### 00 · Before OpenShell
+### 2 · Before OpenShell
 
 The LLM selects tools to build a cart and submit the approved mock checkout. The host also reaches the travel service with `GET /healthz`.
 
-![Step 00 architecture showing the host reaching the pizza and travel services](demo/docs/images/demo-00-architecture.png)
+![Module 2 architecture showing the host reaching the pizza and travel services](demo/docs/images/demo-00-architecture.png)
 
-### 02 · Pattern 1 · Agent in a sandbox
+### 4 · Pattern 1 · Agent in a sandbox
 
 The resident agent can read the pizza menu and replay the approved checkout. OpenShell blocks the same `GET /healthz` request to the travel service.
 
 ![Step 02 architecture showing pizza access allowed and travel access blocked inside the resident sandbox](demo/docs/images/demo-02-architecture.png)
 
-### 04 · Pattern 2 · Delegate a functional call
+### 6 · Pattern 2 · Delegate a functional call
 
-The host delegates the approved checkout to a temporary agent. Its OpenShell policy allows `POST /checkout` and blocks travel service access. The host receives the mock receipt and confirms that the sandbox was deleted.
+The host delegates the approved checkout and the travel health probe to two temporary agents with the same checkout-only policy. OpenShell allows `POST /checkout` and denies the travel connection. The app confirms both sandboxes were deleted.
 
 ![Step 04 architecture showing the temporary sandbox's allowed pizza checkout and blocked travel access](demo/docs/images/demo-04-architecture.png)
 
-### 05 · Pattern 2 · Delegate a file read
+### 7 · Pattern 2 · Delegate a file read
 
-The host delegates the customer file read to a new Temp Agent. OpenShell permits the read and blocks the write. The host receives both outcomes and confirms the sandbox was deleted.
+The host delegates the customer file read and the write-open probe to two temporary agents with the same read-only policy. OpenShell permits the read and denies opening the file for writing. The app confirms both sandboxes were deleted.
 
-![Module 05 architecture showing the temporary sandbox's allowed customer file read and blocked write](demo/docs/images/demo-05-architecture.png)
+![Module 7 architecture showing the temporary sandbox's allowed customer file read and blocked write](demo/docs/images/demo-05-architecture.png)
 
 ## Install from the OpenShift Web Terminal
 
@@ -152,7 +160,7 @@ cd rhoai-ai-safety-workshop
 
 The installer reuses an existing Kubernetes SIG Agent Sandbox controller or installs `v1.0.12`. It installs the official NVIDIA OpenShell chart `0.1.9` into `compulsory-pizza-openshell` and the workshop-owned `compulsory-pizza` chart into `compulsory-pizza`. The menu, pizza checkout, and travel APIs have separate ClusterIP Services. Notebook 00 reaches them through temporary loopback port-forwards. Notebook 01 starts the sandbox over a gateway port-forward using the chart-generated mTLS client certificate. [Agent Sandbox release](https://github.com/kubernetes-sigs/agent-sandbox/releases/tag/v1.0.12) · [Official OpenShell chart](https://docs.nvidia.com/openshell/v0.1.9/kubernetes/setup)
 
-If `.env` already exists in the repository root, the installer warns, skips setup, and exits successfully. On the first successful install, it creates `.env` with `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, and `OPEN_SHELL_CLI`. The last value is the absolute path to the verified OpenShell CLI for the host platform. To customize the installation, export `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, or `AGENT_SANDBOX_NAMESPACE` before streaming the script. [Workshop chart values](charts/compulsory-pizza/values.yaml)
+If `.env` already exists in the repository root, the installer warns, skips setup, and exits successfully. On the first successful install, it records `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, the verified OpenShell CLI path (`OPEN_SHELL_CLI`), and the cluster API URL (`WORKSHOP_CLUSTER_API`). To customize the installation, export `WORKSHOP_NAMESPACE`, `OPEN_SHELL_NAMESPACE`, `SANDBOX_NAME`, or `AGENT_SANDBOX_NAMESPACE` before streaming the script. [Workshop chart values](charts/compulsory-pizza/values.yaml)
 
 If the workshop is already installed, refresh the mock APIs from the repository root. Use your workshop namespace if you installed with a custom one.
 
@@ -181,7 +189,7 @@ Notebook 00 uses the served model ID and URL from the service when you configure
 
 ## Run notebooks 00–04
 
-Run the installer in the checkout you use for the notebooks. Each notebook starts by loading the generated `.env` from that checkout. Jupyter uses your current `oc` login to read the gateway client Secret, port-forward to the workshop Services, and seed the synthetic customer profile using `pods/exec` in the OpenShell namespace. If you run Jupyter in a separate OpenShift AI Workbench, open its terminal, authenticate `oc` to the same cluster, and repeat the installation commands there with the same namespace settings. This reuses the cluster resources and generates `.env` and the CLI path for that checkout.
+Run the installer in the checkout you use for the notebooks. Each notebook starts by loading the generated `.env` from that checkout. Jupyter uses your current `oc` login to read the gateway client Secret, port-forward to the workshop Services, and seed the synthetic customer profile using `pods/exec` in the OpenShell namespace. If the cluster services are already installed, authenticate `oc` in the Workbench and run `bash scripts/init_env.sh --configure-only` with the workshop and OpenShell namespaces assigned to you. This prepares `.env` and the verified OpenShell CLI for that checkout.
 
 From the repository root, sync the Python 3.12 environment. This installs the local `pizza_workshop` package and the Jupyter dependencies from the lockfile. Start a local JupyterLab server with the second command. [Using uv with Jupyter](https://docs.astral.sh/uv/guides/integration/jupyter/)
 
@@ -197,13 +205,11 @@ uv run --locked python -m ipykernel install --user \
   --name compulsory-pizza --display-name 'Python 3.12 (compulsory pizza)'
 ```
 
-Use the [optional setup check](notebooks/00_setup.ipynb) to verify your OpenShift login and access to the mock Services and OpenShell gateway.
-
 1. [00 · Pizza order](notebooks/00_pizza_order.ipynb) uses the same LLM tool calls as the browser demo. Prepare a cart, approve the mock checkout, and send a read-only `GET /healthz` to the travel service in the simulated hijack scenario.
 2. [01 · OpenShell setup](notebooks/01_setup.ipynb) starts the Pattern 1 agent as the sandbox's main process and records its instance ID and PID for the next two notebooks.
 3. [02 · Network policy](notebooks/02_network_policy.ipynb) copies the approved draft into the resident sandbox. OpenShell allows `GET /menu` and `POST /checkout` and blocks the travel service request that succeeded on the host. The notebook verifies the receipt and the resident agent's identity.
 4. [03 · Filesystem policy](notebooks/03_filesystem_policy.ipynb) asks the same resident agent to read the saved draft and check read and write access to the customer profile. The draft opens and OpenShell denies both profile operations.
-5. [04 · Delegate tasks](notebooks/04_policy_update.ipynb) runs Pattern 2. The host delegates the approved checkout to a temporary agent whose policy allows `POST /checkout` and blocks travel service access. A second temporary agent reads the sample customer profile with read-only access. The host receives both results and confirms each sandbox's removal.
+5. [04 · Delegate tasks](notebooks/04_policy_update.ipynb) runs Pattern 2. The host uses a fresh temporary agent for the checkout, travel probe, profile read, and write-open probe. Each pair shares a policy so you can compare the allowed and blocked results.
 
 The notebooks save the cart, approved receipt, host travel result, and resident sandbox identity as JSON files under `.workshop/`. The lab uses a [synthetic customer profile](notebooks/fixtures/customer-profile.json). You can run the policy exercises with the deterministic sample cart by skipping the LLM. For batch execution, configure the model above and run the notebooks from the repository root. The executed notebooks are saved locally under `.workshop/executed/`.
 
@@ -221,6 +227,10 @@ The mock checkout APIs use named card references such as `DEMO-CARD-001`. After 
   done
 )
 ```
+
+## Run the Guard Rail evaluation
+
+Follow the [Part 2 setup guide](content/modules/ROOT/pages/guardrail-02.adoc) for the NeMo route, main chat LLM, and Nemotron Safety Guard. Run [the interactive test](notebooks/05_guardrail_test.ipynb) before [the K-MHaS evaluation](notebooks/05_guardrail_evaluation.ipynb). Reports are written to `results/guardrail/`.
 
 ## Agent modules
 

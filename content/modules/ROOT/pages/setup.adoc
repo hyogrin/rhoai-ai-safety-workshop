@@ -1,0 +1,50 @@
+[#setup]
+= Set up your workshop
+
+Run one command in the OpenShift Web Terminal. It uses your console session to find your assigned project and Workbench, prepare the notebooks and their kernel, and check the demo and model connections.
+
+The Web Terminal runs in the OpenShift console. JupyterLab and its terminal run in your assigned Workbench. Setup writes `.env` and the Workbench session there. For the Part 2 model requirements, the source lab variables, and the mapping to your Workbench settings, see xref:guardrail-02.adoc[Set up NeMo Guardrails].
+
+== Run Setup
+
+ifdef::openshift_cluster_console_url[]
+. Open the {openshift_cluster_console_url}[OpenShift console,window=_blank] with your workshop account.
+endif::[]
+ifndef::openshift_cluster_console_url[]
+. Open the OpenShift console with your workshop account.
+endif::[]
+. Click the *>_* icon in the masthead and select *Start* if prompted. The terminal can open in the `openshift-terminal` project.
++
+.The Web Terminal icon in the OpenShift console
+image::setup-open-web-terminal.png["OpenShift console masthead with the Web Terminal icon visible"]
+. Paste the command below. If prompted, enter your personal pizza model API key. The terminal hides it as you type.
++
+[source,bash,role="execute",subs="attributes+"]
+----
+(
+  set -o pipefail
+  curl -fsSL "https://raw.githubusercontent.com/hyogrin/rhoai-ai-safety-workshop/{workshop-ref}/scripts/setup-workshop.sh" |
+    bash -s -- "{workshop-ref}"
+)
+----
+
+== Check the result
+
+Wait for *Setup complete*. Setup verifies your session from the Workbench, checks the pizza model and all three registered NeMo configurations, and prints the served chat and safety model IDs for Part 2. It also prints your Demo App link.
+
+.A successful Setup in the OpenShift Web Terminal
+image::setup-ready.png["Web Terminal showing the connection checks and the Setup complete message"]
+
+* Open *Demo App* in its own browser tab. Sign in with your workshop account if prompted and check the username beside the language selector. Choose *English* to follow the labels in the guide.
+* Open *Workbench* and navigate to `rhoai-ai-safety-workshop/notebooks/`. Select *Python 3.12 (compulsory pizza)* when you open a notebook. Refresh JupyterLab if it was already open during Setup.
+
+.The workshop notebooks and selected Python kernel in JupyterLab
+image::setup-workbench.png["JupyterLab file browser showing the workshop notebooks and the Python 3.12 compulsory pizza kernel",link=self]
+
+ifdef::workbench_url[]
+You can also {workbench_url}[open your Workbench directly,window=_blank].
+endif::[]
+
+If your OpenShift session or model key expires, reopen the Web Terminal and rerun the same command. Setup refreshes the connection settings and reuses the checkout.
+
+Continue to xref:sandbox-01.adoc[Part 1 · SW Sandbox] or xref:guardrail-01.adoc[Part 2 · Guard Rail].

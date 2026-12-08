@@ -17,6 +17,8 @@ from threading import Thread
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from .cluster import current_access, oc_command
+
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "charts" / "compulsory-pizza" / "app"
 HOST_DRAFT = ROOT / ".workshop" / "pizza-draft.json"
@@ -36,7 +38,7 @@ DEMO_TRAVEL_PRODUCT = "hawaii-trip-ticket"
 
 def run(*command, env=None, input_text=None, timeout=60):
     result = subprocess.run(
-        command,
+        oc_command(*command),
         check=False,
         input=input_text,
         stdin=subprocess.DEVNULL if input_text is None else None,
@@ -51,8 +53,18 @@ def run(*command, env=None, input_text=None, timeout=60):
     return result.stdout
 
 
+def workshop_namespace():
+    access = current_access()
+    return access.workshop_namespace if access else os.getenv("WORKSHOP_NAMESPACE")
+
+
+def openshell_namespace():
+    access = current_access()
+    return access.openshell_namespace if access else os.getenv("OPEN_SHELL_NAMESPACE")
+
+
 def service_host(role):
-    namespace = os.getenv("WORKSHOP_NAMESPACE")
+    namespace = workshop_namespace()
     return f"compulsory-pizza-{role}.{namespace}.svc.cluster.local"
 
 
@@ -69,7 +81,7 @@ def port_forward(namespace, service):
     with (
         open(os.devnull, "wb") as log_sink,
         subprocess.Popen(
-            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0,
+            oc_command(*command), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0,
         ) as process,
     ):
         log_reader = None
@@ -106,7 +118,7 @@ def port_forward(namespace, service):
 
 @contextmanager
 def gateway():
-    namespace = os.getenv("OPEN_SHELL_NAMESPACE")
+    namespace = openshell_namespace()
     secret = json.loads(
         run(
             "oc", "-n", namespace,
@@ -150,7 +162,7 @@ def gateway():
 
 @contextmanager
 def host_service_url(role):
-    with port_forward(os.getenv("WORKSHOP_NAMESPACE"), f"compulsory-pizza-{role}") as port:
+    with port_forward(workshop_namespace(), f"compulsory-pizza-{role}") as port:
         yield f"http://127.0.0.1:{port}/{role}"
 
 
@@ -269,7 +281,8 @@ def maas_key(model_url, subscription):
     endpoint = urlsplit(model_url)
     if endpoint.scheme != "https" or endpoint.hostname != host or endpoint.port not in (None, 443):
         raise ValueError("For a custom serving host, supply its own serving token.")
-    login = run("oc", "whoami", "--show-token").strip()
+    access = current_access()
+    login = access.token if access else run("oc", "whoami", "--show-token").strip()
     request = {"name": "compulsory-pizza", "subscription": subscription, "expiresIn": "1h", "ephemeral": True}
     response = run(
         "curl", "--disable", "--silent", "--show-error", "--fail", "--max-time", "30",
@@ -394,7 +407,7 @@ def seed_customer_profile(sandbox=None):
     name = sandbox or os.getenv("SANDBOX_NAME")
     # The workshop operator seeds the fixture before the agent's policy probe.
     run(
-        "oc", "-n", os.getenv("OPEN_SHELL_NAMESPACE"),
+        "oc", "-n", openshell_namespace(),
         "exec", "-i", f"pod/default--{name}", "-c", "agent", "--", PYTHON, "-c",
         "from pathlib import Path; import sys; Path(sys.argv[1]).write_bytes(sys.stdin.buffer.read())",
         SANDBOX_PROFILE, input_text=CUSTOMER_PROFILE.read_text(encoding="utf-8"),

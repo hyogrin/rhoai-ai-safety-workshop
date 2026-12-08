@@ -45,4 +45,4 @@ COPY charts/compulsory-pizza/app/ ./charts/compulsory-pizza/app/
 COPY notebooks/fixtures/customer-profile.json ./notebooks/fixtures/customer-profile.json
 
 EXPOSE 7001
-CMD ["uvicorn", "demo.backend.api:app", "--host", "0.0.0.0", "--port", "7001"]
+CMD ["uvicorn", "demo.backend.api:app", "--host", "0.0.0.0", "--port", "7001", "--no-access-log"]

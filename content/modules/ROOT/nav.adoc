@@ -1,0 +1,19 @@
+* xref:index.adoc[Introduction]
+* xref:setup.adoc[Setup]
+
+.Part 1 · SW Sandbox
+* xref:sandbox-01.adoc[Module 1: Introduction - What is SW sandbox]
+* xref:sandbox-02.adoc[Module 2 · Host order]
+* xref:sandbox-03.adoc[Module 3 · Start the resident agent]
+* xref:sandbox-04.adoc[Module 4 · Test network access]
+* xref:sandbox-05.adoc[Module 5 · Test file access]
+* xref:sandbox-06.adoc[Module 6 · Delegate checkout]
+* xref:sandbox-07.adoc[Module 7 · Delegate a file read]
+
+.Part 2 · Guard Rail
+* xref:guardrail-01.adoc[Module 1: Introduction - What is Guard Rail in AI]
+* xref:guardrail-02.adoc[Module 2 · Set up NeMo Guardrails]
+* xref:guardrail-03.adoc[Module 3 · Test regex and revise the Nemotron prompt]
+* xref:guardrail-04.adoc[Module 4 · Benchmark Nemotron on K-MHaS]
+* xref:guardrail-05.adoc[Module 5 · Review the reports]
+* xref:guardrail-06.adoc[Module 6 · Design layered guardrails]

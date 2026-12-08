@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/workshop/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Identity */
+        get: operations["get_identity_api_v1_workshop_identity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workshop/run": {
         parameters: {
             query?: never;
@@ -47,7 +64,7 @@ export interface components {
          * Action
          * @enum {string}
          */
-        Action: "draft" | "approve_pizza" | "simulate_hijack" | "setup_sandbox" | "check_network" | "check_filesystem" | "update_network" | "grant_profile";
+        Action: "draft" | "approve_pizza" | "simulate_hijack" | "setup_sandbox" | "check_network" | "check_filesystem" | "update_network" | "check_delegated_travel" | "grant_profile" | "check_delegated_profile_write";
         /** ActionRequest */
         ActionRequest: {
             action: components["schemas"]["Action"];
@@ -102,6 +119,11 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** OpenShiftIdentity */
+        OpenShiftIdentity: {
+            /** Username */
+            username: string | null;
         };
         /** RunError */
         RunError: {
@@ -186,6 +208,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_identity_api_v1_workshop_identity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenShiftIdentity"];
+                };
+            };
+        };
+    };
     get_run_api_v1_workshop_run_get: {
         parameters: {
             query?: never;

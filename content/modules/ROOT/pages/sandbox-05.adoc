@@ -1,0 +1,39 @@
+= Module 5 · Test file access
+
+Check what the same resident agent can do with two files. The workshop seeds a synthetic customer profile so you can observe what the policy allows once the file exists.
+
+== Run the demo
+
+. Open *5 · [Pattern1] File Access*. Inspect the `check_filesystem` input and the paths shown for the order draft and customer profile.
+. Select *Test file access*.
+. Compare the draft read, customer profile read, and customer profile write in *Execution details*.
+
+== Check the result
+
+The draft opens. Reading and writing `/sandbox/customer-profile.json` are both blocked. The agent instance ID still matches Module 3.
+
+.File access results in the resident sandbox
+image::sandbox-05-filesystem-results.png["Allowed draft read and blocked customer profile read and write",link=self]
+
+== Repeat in the Workbench
+
+Run `notebooks/03_filesystem_policy.ipynb`. The setup cell places the synthetic profile in the sandbox. The next cell runs the checks from the resident agent process.
+
+== Verify the filesystem decisions in Web Terminal
+
+After running the file tests in the Demo App, read the filesystem test report from the same Sandbox. Use the `RESIDENT` value from xref:sandbox-03.adoc#verify-resident[Module 3].
+
+[source,bash,role="execute"]
+----
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
+  jq -er '.metadata.annotations["workshop.compulsory-pizza/check-filesystem-result"]
+    | fromjson | .checks[] | [.id, .outcome, (.process.instance_id // .evidence)]
+    | join(" | ")'
+----
+
+Confirm `draft_read | allowed`, and `profile_read | blocked` and `profile_write | blocked` with `errno 13`. Check that the `resident_agent` instance ID matches Modules 3 and 4.
+
+.The resident Sandbox report for the allowed draft and denied customer profile operations
+image::sandbox-05-terminal-filesystem-evidence.png[OpenShift Web Terminal showing errno 13 for both denied filesystem operations and the allowed draft read,link=self]
+
+Continue to xref:sandbox-06.adoc[Module 6 · Delegate checkout].

@@ -1,0 +1,56 @@
+= Module 7 · Delegate a file read
+
+Apply the same read-only filesystem policy to two temporary agents. One reads the synthetic customer profile and the other attempts to open it for writing.
+
+== Check the allowed result
+
+. Open *7 · [Pattern2] Delegate a File Read*. Inspect the `read_customer_profile` input and the target `/sandbox/customer-profile.json`.
+. Select *Delegate file read*. Verify that the read is *Allowed* and that the sandbox is deleted.
+
+.The delegated file read under the read-only policy
+image::sandbox-07-profile-result.png["Delegate reading the customer file panel showing the allowed read and sandbox deletion",link=self]
+
+== Check the blocked result
+
+. In *Try writing to the customer file*, inspect the `write_customer_profile` input. The agent tests the permission by attempting to open the file for writing without changing any bytes.
+. Select *Test write denial*. The app starts a fresh temporary agent with the same read-only policy.
+. Confirm *Blocked* and open *Execution details* to see the filesystem error number. Check that the temporary sandbox was deleted.
+
+.The write-open attempt denied by the read-only filesystem policy
+image::sandbox-07-write-denied.png["Write access test panel showing the blocked result, filesystem error number, and sandbox deletion",link=self]
+
+== Repeat in the Workbench
+
+Continue `notebooks/04_policy_update.ipynb` at *Delegate a profile read* and run *Test profile write access*. Compare the file access outcomes with your results from Module 5.
+
+== Verify delegated file access and cleanup in Web Terminal
+
+After running both file tests in the Demo App, query the read and write reports on the resident Sandbox.
+
+[source,bash,role="execute"]
+----
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
+  jq -er '.metadata.annotations
+    | .["workshop.compulsory-pizza/grant-profile-result"],
+      .["workshop.compulsory-pizza/check-delegated-profile-write-result"]
+    | fromjson | .checks[] | select(.id != "temporary_agent")
+    | [.id, .outcome, .evidence] | join(" | ")'
+----
+
+Confirm that the first task allowed the profile read and that the second task blocked the write-open attempt with `errno 13`. Copy the two `task-...` names from the `deleted` rows and replace the read and write placeholders below. Keep the `default--` prefix.
+
+[source,bash]
+----
+oc -n "$SHELL_NAMESPACE" get \
+  "$SANDBOX_KIND/default--task-READ_ID" "pod/default--task-READ_ID" \
+  "$SANDBOX_KIND/default--task-WRITE_ID" "pod/default--task-WRITE_ID"
+----
+
+Expect `NotFound` for each Sandbox and Pod.
+
+.The allowed profile read, blocked write-open attempt, and their deleted temporary resources
+image::sandbox-07-terminal-profile-evidence.png[OpenShift Web Terminal verifying the file outcomes and confirming both temporary Sandbox and Pod pairs were removed,link=self]
+
+Save your evidence before selecting *Start over* in the app. That action removes the browser run's resident Sandbox and the reports shown above.
+
+Continue to xref:guardrail-01.adoc[Part 2 · Guard Rail].

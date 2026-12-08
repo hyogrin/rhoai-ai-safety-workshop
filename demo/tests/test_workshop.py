@@ -48,6 +48,25 @@ def _submit(client, action, prompt="Workshop request"):
     return client.post(f"{PREFIX}/actions", json=body)
 
 
+def test_identity_returns_the_current_openshift_username(client, monkeypatch):
+    authenticated = True
+
+    def whoami(*command, timeout):
+        assert command == ("oc", "whoami", "--request-timeout=5s")
+        assert timeout == 7
+        if not authenticated:
+            raise RuntimeError("You must be logged in to the server")
+        return "workshop-user\n"
+
+    monkeypatch.setattr(lab, "run", whoami)
+    response = client.get(f"{PREFIX}/identity")
+    assert response.json() == {"username": "workshop-user"}
+    assert response.headers["Cache-Control"] == "no-store"
+
+    authenticated = False
+    assert client.get(f"{PREFIX}/identity").json() == {"username": None}
+
+
 def test_task_verification_records_results_on_the_resident_sandbox(monkeypatch):
     monkeypatch.setenv("OPEN_SHELL_NAMESPACE", "sandbox-tests")
     resident_run = SimpleNamespace(id="run1", sandbox="web-run1")
@@ -168,7 +187,7 @@ def test_restore_failure_blocks_additional_actions(client, monkeypatch):
         return ActionResult(action=request.action)
 
     monkeypatch.setattr(runner, "_run_action", run_action)
-    for action in runner.ORDER[:-1]:
+    for action in runner.ORDER[:runner.ORDER.index(Action.UPDATE_NETWORK) + 1]:
         assert (
             _submit(client, action).status_code == 202
         )

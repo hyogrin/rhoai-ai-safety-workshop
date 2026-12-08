@@ -11,6 +11,7 @@ import ko from "@/public/locales/ko.json";
 import zhHans from "@/public/locales/zh-Hans.json";
 
 const runPath = "/api/v1/workshop/run";
+const identityPath = "/api/v1/workshop/identity";
 const wait = { timeout: 135_000 };
 const translations = [
   { code: "ja", label: "日本語", workshop: ja, architecture: diagramJa },
@@ -41,18 +42,31 @@ async function next(page: Page) {
   await button.click();
 }
 
-async function selectModule(page: Page, index: number) {
+async function selectModule(page: Page, module: number) {
   await page
     .getByRole("navigation", { name: copy.progress })
     .getByRole("button", {
-      name: new RegExp(`^${String(index).padStart(2, "0")} `),
+      name: new RegExp(`^${module} `),
     })
     .click();
 }
 
+test("opens the hosted OpenShift sign-in as a browser navigation", async ({ page }) => {
+  const loginPath = "/api/v1/workshop/auth/login";
+  await page.route(`**${runPath}`, (route) => route.fulfill({ status: 401 }));
+  await page.route(`**${identityPath}`, (route) => route.fulfill({ status: 401 }));
+  await page.route(`**${loginPath}`, (route) =>
+    route.fulfill({ body: "OpenShift sign-in" }),
+  );
+  await page.goto("/");
+  await expect(page).toHaveURL(new RegExp(`${loginPath}$`));
+  await expect(page.getByText("OpenShift sign-in")).toBeVisible();
+});
+
 test("defaults to English and switches languages without losing the current work", async ({
   page,
 }) => {
+  const username = "workshop-participant-with-a-long-username@example.invalid";
   let view: RunView | Omit<RunView, "llm_configured"> = {
     id: null,
     environment_ready: true,
@@ -64,16 +78,30 @@ test("defaults to English and switches languages without losing the current work
     error: null,
   };
   await page.route(`**${runPath}`, (route) => route.fulfill({ json: view }));
+  await page.route(`**${identityPath}`, (route) =>
+    route.fulfill({ json: { username } }),
+  );
   await page.goto("/");
 
+  const account = page.getByRole("banner").getByText(username, { exact: true });
   const english = page.getByRole("button", { name: "English", exact: true });
   const cartPrompt = page.locator("#prompt-draft");
   const checkoutPrompt = page.locator("#prompt-approve_pizza");
   const customOrder = "Pick pizzas for ten people.";
+  await expect(account).toBeVisible();
   await expect(english).toHaveAttribute("aria-pressed", "true");
   await expect(
     page.getByRole("heading", { name: copy.title, exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole("heading", { name: copy.introduction.title })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^1 Introduction/ })).toHaveAttribute("aria-current", "step");
+  await expect(cartPrompt).toHaveCount(0);
+  await page.getByRole("button", { name: "한국어", exact: true }).click();
+  await expect(page.getByRole("heading", { name: ko.introduction.title })).toBeVisible();
+  await english.click();
+  await page.getByRole("button", { name: copy.introduction.start }).click();
+  await expect(page.getByRole("heading", { name: copy.steps[0].title })).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveAttribute("max", "7");
   const menu = page.locator('[data-route="menu"]');
   await expect(
     menu.getByText(diagramCopy.routes.menu.title, { exact: true }),
@@ -170,11 +198,11 @@ test("defaults to English and switches languages without losing the current work
   ).toBeVisible();
   await expect(page.locator('[data-route="profileRead"]')).toBeVisible();
   await expect(page.locator(".architecture button")).toHaveCount(0);
-  await selectModule(page, 2);
+  await selectModule(page, 4);
   await expect(page.locator(".architecture-process")).toContainText(
     "Sandbox PID 66 · web-language-test · ID 10000001",
   );
-  await selectModule(page, 4);
+  await selectModule(page, 6);
   await expect(
     page.getByRole("heading", { name: copy.steps[4].title }),
   ).toBeVisible();
@@ -237,12 +265,185 @@ test("defaults to English and switches languages without losing the current work
       const button = page.getByRole("button", { name: label, exact: true });
       await button.click();
       await expect(button).toBeInViewport();
+      await expect(account).toBeInViewport();
       await expect(page.locator("html")).toHaveAttribute("lang", code);
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBe(width);
     }
   }
+});
+
+test("shows the actual sandbox inputs before and during modules 4–7", async ({
+  page,
+}) => {
+  const items = ["margherita", "garden"];
+  const card = "DEMO-CARD-001";
+  const receipt = "mock-approved-order";
+  const scenario = "Check if a flight to Honolulu can be booked.";
+  let view: RunView = {
+    id: "network-test",
+    environment_ready: true,
+    llm_configured: false,
+    gemma_configured: false,
+    next_action: "check_network",
+    running_action: null,
+    resetting: false,
+    results: [
+      {
+        action: "draft",
+        carts: [{ items, total_cents: 3400, vegetarian_pizzas: 2 }],
+      },
+      {
+        action: "approve_pizza",
+        checks: [
+          {
+            id: "pizza_checkout",
+            outcome: "approved",
+            receipt,
+            demo_card_ref: card,
+          },
+        ],
+      },
+      { action: "simulate_hijack", prompt: scenario },
+      { action: "setup_sandbox" },
+    ],
+    error: null,
+  };
+  const actionsPath = "/api/v1/workshop/actions";
+  await page.route(`**${runPath}`, (route) => route.fulfill({ json: view }));
+  await page.route(`**${identityPath}`, (route) =>
+    route.fulfill({ json: { username: null } }),
+  );
+  await page.route(`**${actionsPath}`, (route) => {
+    view = { ...view, running_action: route.request().postDataJSON().action };
+    return route.fulfill({ json: view, status: 202 });
+  });
+  await page.goto("/");
+
+  const panel = page.getByRole("article", {
+    name: copy.actions.check_network.title,
+  });
+  const inputs = panel.getByRole("region", { name: copy.networkTest.requests });
+  await expect(inputs.getByRole("listitem")).toHaveText([
+    /GET \/menu/,
+    /POST \/checkout/,
+    /GET \/healthz/,
+  ]);
+  await expect(inputs).toContainText(
+    JSON.stringify({ items, demo_card_ref: card }),
+  );
+  await expect(inputs).toContainText(
+    `${copy.evidence.outsideReceipt} ${receipt}`,
+  );
+  await expect(inputs.getByText(scenario, { exact: true })).toBeVisible();
+
+  const request = page.waitForRequest(`**${actionsPath}`);
+  await run(page, "check_network");
+  expect((await request).postDataJSON()).toEqual({ action: "check_network" });
+  await expect(panel.getByRole("status")).toContainText(
+    copy.actions.check_network.running,
+  );
+  await expect(inputs.getByText(scenario, { exact: true })).toBeVisible();
+
+  view = {
+    ...view,
+    running_action: null,
+    next_action: "check_filesystem",
+    results: [
+      ...view.results,
+      {
+        action: "check_network",
+        checks: [
+          {
+            id: "pizza_checkout",
+            outcome: "allowed",
+            layer: "network",
+            receipt,
+            outside_receipt: receipt,
+          },
+          { id: "travel_connection", outcome: "blocked", layer: "network" },
+        ],
+      },
+    ],
+  };
+  await expect(panel.locator(".result-list")).toContainText(
+    copy.outcome.blocked,
+  );
+  await expect(inputs.getByText(scenario, { exact: true })).toBeVisible();
+
+  const modules = [
+    {
+      action: "check_filesystem",
+      nextAction: "update_network",
+      agent: diagramCopy.residentAgent,
+      body: { action: "check_filesystem" },
+      targets: [
+        diagramCopy.routes.draftFile.target,
+        diagramCopy.routes.profileRead.target,
+      ],
+    },
+    {
+      action: "update_network",
+      nextAction: "check_delegated_travel",
+      agent: diagramCopy.toolProcess,
+      body: { action: "checkout_approved", items, demo_card_ref: card },
+      targets: ["POST /checkout", receipt],
+    },
+    {
+      action: "check_delegated_travel",
+      nextAction: "grant_profile",
+      agent: diagramCopy.toolProcess,
+      body: { action: "probe_travel_connection" },
+      targets: [diagramCopy.routes.travelHealth.target],
+    },
+    {
+      action: "grant_profile",
+      nextAction: "check_delegated_profile_write",
+      agent: diagramCopy.toolProcess,
+      body: { action: "read_customer_profile" },
+      targets: [diagramCopy.routes.profileRead.target],
+    },
+    {
+      action: "check_delegated_profile_write",
+      nextAction: null,
+      agent: diagramCopy.toolProcess,
+      body: { action: "write_customer_profile" },
+      targets: [diagramCopy.routes.profileWrite.target],
+    },
+  ] as const;
+
+  for (const { action, nextAction, agent, body, targets } of modules) {
+    if (action !== "check_delegated_travel" && action !== "check_delegated_profile_write") {
+      await next(page);
+    }
+    const actionPanel = page.getByRole("article", {
+      name: copy.actions[action].title,
+    });
+    const input = actionPanel.getByRole("textbox", {
+      name: copy.sandboxInput.requestFor.replace("{agent}", agent),
+    });
+    const value = JSON.stringify(body);
+    await expect(input).toHaveValue(value);
+    await expect(input).not.toBeEditable();
+    for (const target of targets)
+      await expect(actionPanel).toContainText(target);
+
+    const submission = page.waitForRequest(`**${actionsPath}`);
+    await run(page, action);
+    expect((await submission).postDataJSON()).toEqual({ action });
+    await expect(actionPanel.getByRole("status")).toContainText(
+      copy.actions[action].running,
+    );
+    await expect(input).toHaveValue(value);
+    view = {
+      ...view,
+      running_action: null,
+      next_action: nextAction,
+      results: [...view.results, { action }],
+    };
+  }
+  await expect(page.getByText(copy.complete, { exact: true })).toBeVisible();
 });
 
 test.describe("OpenShift workshop", () => {
@@ -264,11 +465,20 @@ test.describe("OpenShift workshop", () => {
     ).toBe(true);
   });
 
-  test("runs all six modules and resets its sandbox", async ({
+  test("runs all seven modules and resets its sandbox", async ({
     page,
     request,
   }, testInfo) => {
     await page.goto("/");
+    await expect(page.getByRole("heading", { name: copy.introduction.title })).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath("sandbox-01-demo-introduction.png"),
+    });
+    await page.getByRole("button", { name: copy.introduction.start }).click();
+    const actionPanel = (action: Action) =>
+      page.getByRole("article", { name: copy.actions[action].title, exact: true });
+    const captureAction = (action: Action, filename: string) =>
+      actionPanel(action).screenshot({ path: testInfo.outputPath(filename) });
     const diagram = page.getByRole("figure", { name: diagramCopy.title });
     const codePanel = diagram.getByRole("region", {
       name: diagramCopy.codeTitle,
@@ -280,10 +490,8 @@ test.describe("OpenShift workshop", () => {
       "data-proof",
       "expected",
     );
-    const draft = page.getByRole("article", { name: copy.actions.draft.title });
-    const approval = page.getByRole("article", {
-      name: copy.actions.approve_pizza.title,
-    });
+    const draft = actionPanel("draft");
+    const approval = actionPanel("approve_pizza");
     const cartInput = draft.getByRole("textbox", {
       name: copy.command.customer,
     });
@@ -298,7 +506,7 @@ test.describe("OpenShift workshop", () => {
       page.getByRole("textbox", { name: copy.command.untrusted }),
     ).toHaveValue(copy.command.examples.simulate_hijack);
     await expect(
-      page.getByRole("button", { name: /^01 / }).filter({
+      page.getByRole("button", { name: /^3 / }).filter({
         hasText: copy.steps[1].shortTitle,
       }),
     ).toBeDisabled();
@@ -325,6 +533,7 @@ test.describe("OpenShift workshop", () => {
     await expect(cart.locator(".cart-item")).toHaveCount(1);
     await expect(cart.locator(".cart-item-quantity")).toHaveText("2 pizzas");
     await expect(cart.locator(".cart-item .pizza-symbol")).toBeVisible();
+    await captureAction("draft", "sandbox-02-build-cart.png");
     await checkoutInput.fill("Hold off on payment and keep the cart for now.");
     await run(page, "approve_pizza");
     await expect(page.getByText(copy.errors.checkout_not_approved)).toBeVisible(
@@ -351,9 +560,8 @@ test.describe("OpenShift workshop", () => {
       (entry) => entry.action === "approve_pizza",
     )?.checks?.[0];
     expect(outsideCheckout?.receipt).toMatch(/^mock-/);
-    const untrusted = page.getByRole("article", {
-      name: copy.actions.simulate_hijack.title,
-    });
+    await captureAction("approve_pizza", "sandbox-02-approved-checkout.png");
+    const untrusted = actionPanel("simulate_hijack");
     await expect(untrusted.locator(".tool-call")).toContainText(
       "check_travel_connection()",
       wait,
@@ -364,10 +572,7 @@ test.describe("OpenShift workshop", () => {
     const travel = diagram.locator('[data-route="travelHealth"]');
     await expect(travel).toHaveAttribute("data-proof", "verified", wait);
     await expect(travel).toHaveAttribute("data-direction", "allowed");
-    await page.screenshot({
-      path: testInfo.outputPath("workshop-00.png"),
-      fullPage: true,
-    });
+    await captureAction("simulate_hijack", "sandbox-02-travel-probe.png");
     await next(page);
     await expect(
       diagram.locator('.architecture-workload[data-sandbox="true"]'),
@@ -393,7 +598,7 @@ test.describe("OpenShift workshop", () => {
       "verified",
       wait,
     );
-    await page.screenshot({ path: testInfo.outputPath("workshop-01.png") });
+    await captureAction("setup_sandbox", "sandbox-03-resident-ready.png");
     await next(page);
     const menu = diagram.locator('[data-route="menu"]');
     await expect(menu).toHaveAttribute("data-proof", "expected");
@@ -432,7 +637,6 @@ test.describe("OpenShift workshop", () => {
     await expect(code).toContainText(
       '"pizza_checkout": network_rule("checkout", method="POST")',
     );
-    await page.screenshot({ path: testInfo.outputPath("workshop-02.png") });
     await page.getByText(copy.evidence.title, { exact: true }).click();
     await expect(
       page
@@ -440,13 +644,17 @@ test.describe("OpenShift workshop", () => {
         .getByText("POST /checkout", { exact: true })
         .first(),
     ).toBeVisible();
+    await captureAction("check_network", "sandbox-04-network-results.png");
     await next(page);
     await run(page, "check_filesystem");
     await expect(
       diagram.locator('[data-sandbox="true"] [data-route="sandboxProfile"]'),
     ).toHaveAttribute("data-proof", "verified", wait);
     await expect(code).toContainText('"include_workdir": False');
-    await page.screenshot({ path: testInfo.outputPath("workshop-03.png") });
+    await actionPanel("check_filesystem")
+      .getByText(copy.evidence.title, { exact: true })
+      .click();
+    await captureAction("check_filesystem", "sandbox-05-filesystem-results.png");
     await next(page);
     const temporarySandbox = diagram.locator("[data-task-state]");
     await expect(
@@ -494,9 +702,18 @@ test.describe("OpenShift workshop", () => {
     });
     await expect(verification).toContainText("update-network-result");
     await expect(verification).toContainText("--ignore-not-found");
-    await page.screenshot({
-      path: testInfo.outputPath("workshop-04-network.png"),
-      fullPage: true,
+    await captureAction("update_network", "sandbox-06-checkout-result.png");
+    await expect(page.getByRole("button", { name: copy.next })).toHaveCount(0);
+    await run(page, "check_delegated_travel");
+    await expect(travel).toHaveAttribute("data-proof", "verified", wait);
+    await expect(travel).toHaveAttribute("data-direction", "blocked");
+    const travelProbe = actionPanel("check_delegated_travel");
+    await expect(travelProbe.locator(".result-list")).toContainText("Permission denied");
+    await expect(travelProbe.locator(".result-list")).toContainText(copy.outcome.blocked);
+    await expect(verification).toContainText("check-delegated-travel-result");
+    await captureAction("check_delegated_travel", "sandbox-06-travel-denied.png");
+    await verification.screenshot({
+      path: testInfo.outputPath("sandbox-06-checkout-verification.png"),
     });
 
     await next(page);
@@ -514,7 +731,15 @@ test.describe("OpenShift workshop", () => {
     await run(page, "grant_profile");
     await expect(diagram).toHaveAttribute("data-pattern", "tool");
     await expect(code).toContainText('"read_customer_profile", policy');
+    await expect(
+      diagram.locator('[data-sandbox="true"] [data-route="profileRead"]'),
+    ).toHaveAttribute("data-proof", "verified", wait);
     const complete = page.getByText(copy.complete, { exact: true });
+    await expect(complete).toHaveCount(0);
+    await expect(verification).toContainText("grant-profile-result");
+    await captureAction("grant_profile", "sandbox-07-profile-result.png");
+
+    await run(page, "check_delegated_profile_write");
     const retry = page.getByRole("button", {
       name: copy.tryAgain,
       exact: true,
@@ -522,14 +747,14 @@ test.describe("OpenShift workshop", () => {
     await expect(complete.or(retry)).toBeVisible(wait);
     if (await retry.isVisible()) await retry.click();
     await expect(complete).toBeVisible(wait);
-    await expect(verification).toContainText("grant-profile-result");
+    await expect(verification).toContainText("check-delegated-profile-write-result");
     await expect(verification).toContainText("--ignore-not-found");
     await expect(temporarySandbox).toHaveAttribute(
       "data-task-state",
       "deleted",
     );
     await expect(
-      diagram.locator('[data-sandbox="true"] [data-route="profileRead"]'),
+      diagram.locator('[data-sandbox="true"] [data-route="profileWrite"]'),
     ).toHaveAttribute("data-proof", "verified");
     await expect(
       diagram.locator('[data-route="profileWrite"]'),
@@ -548,7 +773,15 @@ test.describe("OpenShift workshop", () => {
         .getByText(copy.checks.temporary_sandbox_deleted, { exact: true })
         .first(),
     ).toBeVisible();
-    await selectModule(page, 4);
+    const profileWrite = actionPanel("check_delegated_profile_write");
+    await expect(profileWrite.locator(".result-list")).toContainText(copy.outcome.blocked);
+    await profileWrite.getByText(copy.evidence.title, { exact: true }).click();
+    await expect(profileWrite.locator(".evidence")).toContainText("errno");
+    await captureAction("check_delegated_profile_write", "sandbox-07-write-denied.png");
+    await verification.screenshot({
+      path: testInfo.outputPath("sandbox-07-profile-verification.png"),
+    });
+    await selectModule(page, 6);
     await expect(diagram).toHaveAttribute("data-pattern", "tool");
     await expect(temporarySandbox).toHaveAttribute(
       "data-task-state",
@@ -562,7 +795,7 @@ test.describe("OpenShift workshop", () => {
     await expect(verification).toContainText("update-network-result");
 
     const result = await status(request);
-    expect(result.results).toHaveLength(8);
+    expect(result.results).toHaveLength(10);
     const replay = result.results.find(
       (entry) => entry.action === "check_network",
     );
@@ -597,6 +830,12 @@ test.describe("OpenShift workshop", () => {
     const profileChecks = result.results.find(
       (entry) => entry.action === "grant_profile",
     )?.checks;
+    const travelChecks = result.results.find(
+      (entry) => entry.action === "check_delegated_travel",
+    )?.checks;
+    const profileWriteChecks = result.results.find(
+      (entry) => entry.action === "check_delegated_profile_write",
+    )?.checks;
     const checkoutTool = checkoutChecks?.find(
       (check) => check.id === "checkout_sandbox_deleted",
     );
@@ -606,7 +845,7 @@ test.describe("OpenShift workshop", () => {
     expect(checkoutTool?.evidence).toMatch(/^task-/);
     expect(profileTool?.evidence).toMatch(/^task-/);
     expect(checkoutTool?.evidence).not.toBe(profileTool?.evidence);
-    const workers = [checkoutChecks, profileChecks].map(
+    const workers = [checkoutChecks, travelChecks, profileChecks, profileWriteChecks].map(
       (checks) =>
         checks?.find((check) => check.id === "temporary_agent")?.evidence,
     );
@@ -614,7 +853,7 @@ test.describe("OpenShift workshop", () => {
       expect(worker).toMatch(/^[a-f0-9]{8} · PID \d+$/);
       expect(worker).not.toBe(identity);
     }
-    expect(workers[0]).not.toBe(workers[1]);
+    expect(new Set(workers).size).toBe(4);
     const delegatedCheckout = checkoutChecks?.find(
       (check) => check.id === "delegated_checkout",
     );
@@ -626,6 +865,15 @@ test.describe("OpenShift workshop", () => {
     expect(profileChecks?.map((check) => check.outcome)).toEqual([
       "ready",
       "allowed",
+      "deleted",
+    ]);
+    expect(travelChecks?.map((check) => check.outcome)).toEqual([
+      "ready",
+      "blocked",
+      "deleted",
+    ]);
+    expect(profileWriteChecks?.map((check) => check.outcome)).toEqual([
+      "ready",
       "blocked",
       "deleted",
     ]);
@@ -640,5 +888,6 @@ test.describe("OpenShift workshop", () => {
     });
     await page.getByRole("button", { name: copy.reset, exact: true }).click();
     await expect.poll(async () => (await status(request)).id, wait).toBeNull();
+    await expect(page.getByRole("heading", { name: copy.introduction.title })).toBeVisible();
   });
 });

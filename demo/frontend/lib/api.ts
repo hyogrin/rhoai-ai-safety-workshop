@@ -30,6 +30,17 @@ export function getRun(signal?: AbortSignal) {
   return fetchRun("/run", { signal });
 }
 
+export async function getIdentity(
+  signal: AbortSignal,
+): Promise<components["schemas"]["OpenShiftIdentity"]> {
+  const response = await fetch(`${PREFIX}/identity`, {
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) throw new ApiError(response.status);
+  return response.json();
+}
+
 export function submitAction(request: ActionRequest) {
   return fetchRun("/actions", {
     method: "POST",

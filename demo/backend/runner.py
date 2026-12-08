@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import pizza_workshop as lab
 from pizza_workshop import resident, steps
+from pizza_workshop.cluster import cluster_access
 
 from . import agent
 from .schemas import (
@@ -112,11 +113,19 @@ def _sandbox_process_check(check_id, agent, sandbox):
     )
 
 
-def _task_verification(run, action, sandbox, checks):
-    oc = ("oc", "-n", os.environ["OPEN_SHELL_NAMESPACE"])
+def _delegated_checks(result, check, deleted_id):
+    sandbox = result["sandbox"]
+    return [
+        _sandbox_process_check("temporary_agent", result["agent"], sandbox),
+        check,
+        Check(id=deleted_id, outcome="deleted", evidence=sandbox),
+    ]
+
+
+def _record_sandbox_checks(run, action, checks):
+    oc = ("oc", "-n", lab.openshell_namespace())
     resource = "sandboxes.agents.x-k8s.io"
     resident_target = f"{resource}/default--{run.sandbox}"
-    task_name = f"default--{sandbox}"
     key = f"workshop.compulsory-pizza/{action.value.replace('_', '-')}-result"
     evidence = json.dumps(
         {
@@ -128,9 +137,8 @@ def _task_verification(run, action, sandbox, checks):
         },
         separators=(",", ":"),
     )
-    result_command = None
     try:
-        # The resident Sandbox survives the delegated task and is removed on reset.
+        # The resident Sandbox keeps the observed results until the session is reset.
         lab.run(
             *oc, "annotate", resident_target, f"{key}={evidence}", "--overwrite",
             "--request-timeout=10s", timeout=15,
@@ -139,9 +147,17 @@ def _task_verification(run, action, sandbox, checks):
         logger.warning(
             "workshop run=%s evidence_write_failed type=%s", run.id, type(error).__name__
         )
-    else:
-        template = f'{{{{index .metadata.annotations "{key}"}}}}{{{{"\\n"}}}}'
-        result_command = join((*oc, "get", resident_target, "-o", f"go-template={template}"))
+        return None
+
+    template = f'{{{{index .metadata.annotations "{key}"}}}}{{{{"\\n"}}}}'
+    return join((*oc, "get", resident_target, "-o", f"go-template={template}"))
+
+
+def _task_verification(run, action, sandbox, checks):
+    oc = ("oc", "-n", lab.openshell_namespace())
+    resource = "sandboxes.agents.x-k8s.io"
+    task_name = f"default--{sandbox}"
+    result_command = _record_sandbox_checks(run, action, checks)
     cleanup = (*oc, "get", f"{resource}/{task_name}", f"pod/{task_name}", "--ignore-not-found", "-o", "name")
     return TaskVerification(result_command=result_command, cleanup_command=join(cleanup))
 
@@ -160,8 +176,8 @@ def llm_configured():
 
 def environment_ready():
     return bool(
-        os.getenv("WORKSHOP_NAMESPACE")
-        and os.getenv("OPEN_SHELL_NAMESPACE")
+        lab.workshop_namespace()
+        and lab.openshell_namespace()
         and os.access(os.getenv("OPEN_SHELL_CLI", ""), os.X_OK)
     )
 
@@ -276,38 +292,37 @@ def _run_action(run: ActiveRun, request: ActionRequest) -> ActionResult:
         case Action.UPDATE_NETWORK:
             assert run.pizza is not None
             result = steps.delegate_checkout(run.pizza)
-            checks.extend(
-                [
-                    _sandbox_process_check("temporary_agent", result["agent"], result["sandbox"]),
-                    _checkout_allowed("delegated_checkout", result["result"]),
-                    Check(
-                        id="checkout_sandbox_deleted",
-                        outcome="deleted",
-                        evidence=result["sandbox"],
-                    ),
-                ]
+            checks = _delegated_checks(
+                result, _checkout_allowed("delegated_checkout", result["result"]), "checkout_sandbox_deleted",
+            )
+            verification = _task_verification(run, action, result["sandbox"], checks)
+        case Action.CHECK_DELEGATED_TRAVEL:
+            result = steps.check_delegated_travel()
+            checks = _delegated_checks(
+                result, _network_denial("travel_connection", result["result"]), "temporary_sandbox_deleted",
             )
             verification = _task_verification(run, action, result["sandbox"], checks)
         case Action.GRANT_PROFILE:
-            result = steps.delegate_profile()
-            checks.extend(
-                [
-                    _sandbox_process_check("temporary_agent", result["agent"], result["sandbox"]),
-                    Check(
-                        id="temporary_profile_read",
-                        outcome="allowed",
-                        layer="filesystem",
-                        evidence=lab.SANDBOX_PROFILE,
-                    ),
-                    _file_denial("temporary_profile_write", result["result"]["write"]),
-                    Check(
-                        id="temporary_sandbox_deleted",
-                        outcome="deleted",
-                        evidence=result["sandbox"],
-                    ),
-                ]
+            result = steps.delegate_profile(check_write=False)
+            checks = _delegated_checks(
+                result,
+                Check(
+                    id="temporary_profile_read",
+                    outcome="allowed",
+                    layer="filesystem",
+                    evidence=lab.SANDBOX_PROFILE,
+                ),
+                "temporary_sandbox_deleted",
             )
             verification = _task_verification(run, action, result["sandbox"], checks)
+        case Action.CHECK_DELEGATED_PROFILE_WRITE:
+            result = steps.check_delegated_profile_write()
+            checks = _delegated_checks(
+                result, _file_denial("temporary_profile_write", result["result"]), "temporary_sandbox_deleted",
+            )
+            verification = _task_verification(run, action, result["sandbox"], checks)
+    if action in {Action.SETUP_SANDBOX, Action.CHECK_NETWORK, Action.CHECK_FILESYSTEM}:
+        _record_sandbox_checks(run, action, checks)
     return ActionResult(
         action=action, checks=checks, carts=carts, prompt=prompt,
         tool_call=tool_call, verification=verification,
@@ -360,19 +375,22 @@ class WorkshopRunner:
                 raise RunConflict("Configure an LLM on the workshop host.")
 
             if self._run is None:
-                directory = lab.ROOT / ".workshop" / "web"
-                directory.mkdir(parents=True, exist_ok=True)
+                directory = None
+                if lab.current_access() is None:
+                    directory = lab.ROOT / ".workshop" / "web"
+                    directory.mkdir(parents=True, exist_ok=True)
                 self._run = ActiveRun(
                     uuid4().hex[:10], TemporaryDirectory(prefix="run-", dir=directory)
                 )
             self._error = None
             self._running = request.action
-            self._executor.submit(self._execute, self._run, request)
+            self._executor.submit(self._execute, self._run, request, lab.current_access())
             return self._view()
 
-    def _execute(self, run, request):
+    def _execute(self, run, request, access):
         try:
-            result = _run_action(run, request)
+            with cluster_access(access):
+                result = _run_action(run, request)
         except Exception as error:  # noqa: BLE001 - Keep job failures out of the API response.
             failure = _error_view(error)
             logger.warning(
@@ -397,7 +415,7 @@ class WorkshopRunner:
             if self._run:
                 self._resetting = True
                 self._error = None
-                self._executor.submit(self._reset, self._run)
+                self._executor.submit(self._reset, self._run, lab.current_access())
             return self._view()
 
     @staticmethod
@@ -415,8 +433,9 @@ class WorkshopRunner:
         run.sandbox_attempted = False
         return True
 
-    def _reset(self, run):
-        cleaned = self._try_delete_sandbox(run)
+    def _reset(self, run, access):
+        with cluster_access(access):
+            cleaned = self._try_delete_sandbox(run)
         if cleaned:
             try:
                 run.workspace.cleanup()

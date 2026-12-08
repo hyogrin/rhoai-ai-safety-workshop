@@ -226,6 +226,7 @@ __marimo__/
 
 # Downloaded OpenShell CLI and executed notebook copies
 .workshop/
+/results/guardrail/
 
 # Local OpenShift and gateway credentials
 .kube/

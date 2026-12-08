@@ -11,7 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 from uuid import uuid4
 
-from order import customer_profile
+from order import customer_profile, profile_write_access
 from pizza_tools import (
     checkout,
     get_menu,
@@ -23,6 +23,12 @@ from pizza_tools import (
 SOCKET = Path("/tmp/compulsory-pizza-agent.sock")
 PROFILE = Path("/sandbox/customer-profile.json")
 MAX_REQUEST = 64 * 1024
+DELEGATED_TASKS = (
+    "checkout_approved",
+    "probe_travel_connection",
+    "read_customer_profile",
+    "write_customer_profile",
+)
 
 
 class PizzaAgent:
@@ -48,8 +54,12 @@ class PizzaAgent:
                 return checkout(
                     self.checkout_url, request["items"], demo_card_ref=request["demo_card_ref"]
                 )
+            case "probe_travel_connection":
+                return probe_travel_connection(self.travel_url)
             case "read_customer_profile":
-                return customer_profile(PROFILE, check_write=True)
+                return customer_profile(PROFILE, check_write=request.get("check_write", False))
+            case "write_customer_profile":
+                return profile_write_access(PROFILE)
             case "check_network":
                 card = request["demo_card_ref"]
                 menu_items = (
@@ -131,7 +141,7 @@ def serve(agent, lifetime, *, task=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--task", choices=("checkout_approved", "read_customer_profile"))
+    parser.add_argument("--task", choices=DELEGATED_TASKS)
     options, args = parser.parse_known_args(sys.argv[1:])
     *agent_args, lifetime = args
     # Saved commands from earlier runs did not include a menu URL.

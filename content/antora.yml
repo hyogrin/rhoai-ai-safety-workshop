@@ -1,0 +1,16 @@
+name: ai-safety
+title: AI Safety on Red Hat AI
+version: main
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc
+asciidoc:
+  attributes:
+    page-pagination: true
+    workshop-repo: https://github.com/hyogrin/rhoai-ai-safety-workshop
+    workshop-ref: main
+    guardrail-repo: https://github.com/hyogrin/rhoai-evalhub-lab
+    guardrail-ref: ee6e90091e77fc149a8f96c9e81c1ed71da7d30b
+    guardrail-source: '{guardrail-repo}/blob/{guardrail-ref}/5_eval_guardrail'
+    field-source-repo: https://github.com/jingggg-wenn/rhoai-field-source-setup-guide
+    source-highlighter: highlightjs

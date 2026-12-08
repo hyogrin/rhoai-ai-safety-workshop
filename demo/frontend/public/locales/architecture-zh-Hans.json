@@ -79,7 +79,7 @@
     },
     "network": {
       "label": "控制网络访问",
-      "detail": "OpenShell 允许查看菜单和为比萨订单结账。常驻智能体向旅游服务重发步骤 00 中成功的 GET /healthz 请求时，OpenShell 会阻止该连接。",
+      "detail": "OpenShell 允许查看菜单和为比萨订单结账。常驻智能体向旅游服务重发模块 2 中成功的 GET /healthz 请求时，OpenShell 会阻止该连接。",
       "codeDetail": "常驻沙箱的允许列表准许查看比萨服务的菜单以及发送 POST /checkout 请求。OpenShell 会阻止连接到旅游服务。"
     },
     "filesystem": {
@@ -89,13 +89,13 @@
     },
     "checkout": {
       "label": "委托函数调用",
-      "detail": "主机上的 PizzaAgent 将步骤 00 中已批准的订单交给临时智能体。临时智能体调用比萨服务的 POST /checkout 并返回收据。",
-      "codeDetail": "delegate_checkout() 传递已批准的订单以及允许访问结账路径的策略。临时智能体运行与模式 1 相同的 resident.py 代码。"
+      "detail": "两个临时智能体在同一策略下分别执行已批准的结账和旅游连接探测。",
+      "codeDetail": "结账策略允许访问比萨服务的 POST /checkout。图中显示当前任务。"
     },
     "profile": {
       "label": "委托读取文件",
-      "detail": "主机请新的临时智能体读取示例客户文件。智能体报告读取成功，写入被阻止。",
-      "codeDetail": "delegate_profile() 授予对 /sandbox 的只读权限，并清空网络允许列表。临时智能体执行一次指定的文件操作。"
+      "detail": "两个临时智能体分别读取同一个示例文件和尝试以写入模式打开它。",
+      "codeDetail": "策略仅允许读取 /sandbox，并清空网络允许列表。"
     }
   },
   "routes": {

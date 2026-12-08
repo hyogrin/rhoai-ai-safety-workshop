@@ -35,7 +35,7 @@ type Scenario = {
   scope: keyof ArchitectureCopy["scopes"];
   pattern: "outside" | "resident" | "tool";
   routes: Route[];
-  task?: { action: Action; name: string; deletedCheck: string };
+  tasks?: { action: Action; name: string; deletedCheck: string }[];
 };
 
 const menuPolicy: Route = {
@@ -150,11 +150,14 @@ const scenarios: readonly Scenario[] = [
   {
     scope: "checkout",
     pattern: "tool",
-    task: {
-      action: "update_network",
-      name: "checkout_approved",
-      deletedCheck: "checkout_sandbox_deleted",
-    },
+    tasks: [
+      { action: "update_network", name: "checkout_approved", deletedCheck: "checkout_sandbox_deleted" },
+      {
+        action: "check_delegated_travel",
+        name: "probe_travel_connection",
+        deletedCheck: "temporary_sandbox_deleted",
+      },
+    ],
     routes: [
       {
         ...checkout,
@@ -162,18 +165,24 @@ const scenarios: readonly Scenario[] = [
           { action: "update_network", check: "delegated_checkout" },
         ],
       },
-      { ...travelHealth, observations: [] },
+      {
+        ...travelHealth,
+        observations: [{ action: "check_delegated_travel", check: "travel_connection" }],
+      },
       externalBlocked,
     ],
   },
   {
     scope: "profile",
     pattern: "tool",
-    task: {
-      action: "grant_profile",
-      name: "read_customer_profile",
-      deletedCheck: "temporary_sandbox_deleted",
-    },
+    tasks: [
+      { action: "grant_profile", name: "read_customer_profile", deletedCheck: "temporary_sandbox_deleted" },
+      {
+        action: "check_delegated_profile_write",
+        name: "write_customer_profile",
+        deletedCheck: "temporary_sandbox_deleted",
+      },
+    ],
     routes: [
       {
         id: "profileRead",
@@ -190,7 +199,7 @@ const scenarios: readonly Scenario[] = [
         direction: "blocked",
         local: true,
         observations: [
-          { action: "grant_profile", check: "temporary_profile_write" },
+          { action: "check_delegated_profile_write", check: "temporary_profile_write" },
         ],
       },
       { ...checkout, direction: "blocked", observations: [] },

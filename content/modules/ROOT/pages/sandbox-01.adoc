@@ -1,0 +1,60 @@
+= Module 1: Introduction - What is SW sandbox
+
+A software sandbox is an isolated runtime for running a program with bounded permissions. An agent can reason about many actions, and its process can execute only the operations permitted by the sandbox policy. The boundary applies when the process accesses a file, opens a connection, or starts another process.
+
+== How OpenShell contains an agent
+
+OpenShell runs the agent under a sandbox supervisor. In this workshop, the policy limits which services the agent can reach and which paths it can read or write. A policy can allow individual HTTP methods and paths, so permission to submit a pizza checkout can be narrower than permission to reach every endpoint on that service.
+
+.OpenShell applies policy to operations inside the resident sandbox
+image::openshell-sandbox-architecture.png["The OpenShell gateway manages the sandbox lifecycle and the supervisor enforces access to pizza APIs, travel APIs, and local files",link=self]
+
+A tool call and a sandbox decision answer different questions. When the model selects a tool, it proposes an operation and its arguments. When the tool runs, OpenShell enforces the policy for the process that attempts the operation. Compare both decisions as you move through the lab.
+
+== Two sandbox patterns in this workshop
+
+* *Resident agent.* Start PizzaAgent in one sandbox. Send repeated requests to the same instance while checking its network and filesystem permissions.
+* *Temporary agent.* Delegate one operation to a fresh sandbox with a policy for that task. The host receives the result and checks that the temporary sandbox was removed.
+
+== Open the demo
+
+. Complete xref:setup.adoc[Setup] and open *Demo App* in its own tab. Sign in with your workshop account if prompted.
+. Read *1 · Introduction* for the lab flow. Select *Start the demo* to open *2 · Host Order*.
+
+.The demo app introduction and its numbered module list
+image::sandbox-01-demo-introduction.png["Demo app displaying Module 1 Introduction and the module list",link=self]
+
+Use the same demo session as you move through Part 1 so you can compare receipts and identify which agent handled each operation. All orders and customer records in the lab are synthetic.
+
+Read more in the https://docs.nvidia.com/openshell/v0.1.9/how-it-works/sandboxes/overview[OpenShell sandbox guide] and the https://developers.redhat.com/articles/2026/05/14/every-layer-counts-defense-depth-ai-agents-red-hat-ai[Red Hat AI defense-in-depth overview].
+
+[#sandbox-terminal]
+== Inspect the OpenShell gateway in Web Terminal
+
+Open the *Web Terminal* in the OpenShift console. Read the workshop project names from your Setup ConfigMap and keep this terminal open for Part 1. For a local instructor installation, set these two variables to the pizza and OpenShell project names from the local installation.
+
+[source,bash,role="execute"]
+----
+PARTICIPANT=$(oc whoami)
+SETUP_CONFIGMAP="ai-safety-setup-$PARTICIPANT"
+SETUP_NAMESPACE=${WORKSHOP_SETUP_NAMESPACE:-$PARTICIPANT}
+PIZZA_NAMESPACE=$(oc -n "$SETUP_NAMESPACE" get cm "$SETUP_CONFIGMAP" -o jsonpath='{.data.workshopNamespace}')
+SHELL_NAMESPACE=$(oc -n "$SETUP_NAMESPACE" get cm "$SETUP_CONFIGMAP" -o jsonpath='{.data.openshellNamespace}')
+----
+
+List the gateway Pod and the Sandbox resources before starting any browser tasks.
+
+[source,bash,role="execute"]
+----
+SANDBOX_KIND=sandboxes.agents.x-k8s.io
+oc -n "$SHELL_NAMESPACE" get pods -l app.kubernetes.io/name=openshell
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND" \
+  -o 'custom-columns=SANDBOX:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status'
+----
+
+Check that the gateway Pod is `Running` and ready. Record the current Sandbox names. A fresh participant project can have an empty list. An existing Workbench sandbox, such as `default--pizza-order`, may also appear.
+
+.The gateway and the Sandbox inventory before starting the browser labs
+image::sandbox-01-terminal-inventory.png[OpenShift Web Terminal showing the gateway Pod and initial Sandbox inventory,link=self]
+
+Continue to xref:sandbox-02.adoc[Module 2 · Host order].

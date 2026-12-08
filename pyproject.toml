@@ -25,6 +25,7 @@ web = [
     "python-dotenv",
     "uvicorn>=0.40,<1",
 ]
+evaluation = ["datasets"]
 test = [
     "httpx",
     "mypy",

@@ -1,0 +1,27 @@
+= Module 1: Introduction - What is Guard Rail in AI
+
+An AI guardrail is a policy check applied when an application sends a request to a model or delivers a generated response. The application can use that decision to continue, return a refusal, or mask sensitive content according to its configuration.
+
+== Where a guardrail runs
+
+* *Input rails* inspect incoming requests before generation. They can detect sensitive data or content that violates the application's usage policy.
+* *Output rails* inspect generated content before it reaches the user. They can catch sensitive data or unsafe content that was absent from the original request.
+
+Rules such as regular expressions look for recognizable formats. Classifiers and safety models can evaluate meaning and context. Both approaches can overblock benign content or let harmful content pass, so measure their behavior on the cases your application sees.
+
+== How Red Hat AI runs the checks
+
+In Red Hat OpenShift AI, the TrustyAI Operator manages the NeMo Guardrails service. The application sends a chat request to the service with a configuration ID. The service applies the selected input and output rails and calls the deployed chat model for requests that proceed.
+
+.TrustyAI manages the service that checks requests and responses
+image::nemo-guardrails-architecture.png["The TrustyAI Operator manages a NeMo Guardrails server that checks prompts before reaching the chat model and checks replies before returning them to the client",link=self]
+
+In this lab, first compare the regex and sensitive-data baseline with the policy backed by your assigned safety model. Then evaluate that policy on labeled Korean examples and inspect false positives and false negatives. The main chat LLM and safety model serve different roles. The main LLM generates the reply, and the safety model decides whether the input or output meets the content policy.
+
+The exercises follow the https://hyogrin.github.io/rhoai-basic-evalhub-workshop/modules/main/module-06-guardrails.html#guardrails[Guardrails Evaluation module] of the EvalHub workshop. The upstream setup, test, and evaluation notebooks are in {guardrail-repo}/tree/{guardrail-ref}/5_eval_guardrail[`5_eval_guardrail/`]. Your instructor prepares the shared services for this lab and gives you the Workbench used for the participant exercises.
+
+These content checks complement the process controls explored in Part 1. The guardrail inspects what passes through the model endpoint, and the sandbox controls what the agent process can access when it executes an operation.
+
+Read more in the https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/enabling_ai_safety_with_guardrails/enabling-ai-safety-with-nemo-guardrails_nemo-guardrails[Red Hat OpenShift AI NeMo Guardrails documentation].
+
+Continue to xref:guardrail-02.adoc[Module 2 · Set up NeMo Guardrails].

@@ -317,9 +317,14 @@ def check_filesystem(*, sandbox=None):
     return {"agent": response["agent"], "draft": draft, "access": access}
 
 
-def delegate_checkout(approved_receipt):
+def checkout_policy():
     policy = lab.initial_policy(allow_checkout=True)
     policy["network_policies"].pop("pizza_menu")
+    return policy
+
+
+def delegate_checkout(approved_receipt):
+    policy = checkout_policy()
     with lab.gateway() as cli:
         result = resident.delegate_task(
             cli, "checkout_approved", policy,
@@ -330,25 +335,55 @@ def delegate_checkout(approved_receipt):
     return {**result, "policy": policy}
 
 
-def _check_read_only_profile(access):
+def check_delegated_travel():
+    with lab.gateway() as cli:
+        result = resident.delegate_task(cli, "probe_travel_connection", checkout_policy())
+    lab.verify_network_denial(
+        result["result"], "Expected the checkout policy to block the travel connection"
+    )
+    return result
+
+
+def _check_profile_read(access):
     expected = json.loads(lab.CUSTOMER_PROFILE.read_text(encoding="utf-8"))
-    if (
-        access["read"]["result"] != "allowed"
-        or access["write"]["result"] != "denied"
-        or access["profile"] != expected
-    ):
-        raise AssertionError("Expected a matching profile and denied writes in the temporary sandbox.")
+    if access["read"]["result"] != "allowed" or access["profile"] != expected:
+        raise AssertionError("Expected the temporary sandbox to read the synthetic profile.")
 
 
-def delegate_profile():
+def _check_read_only_profile(access):
+    _check_profile_read(access)
+    if access["write"]["result"] != "denied":
+        raise AssertionError("Expected the temporary sandbox to deny profile writes.")
+
+
+def profile_policy():
     policy = lab.initial_policy()
     policy["network_policies"].clear()
     policy["filesystem_policy"]["read_only"].append("/sandbox")
+    return policy
+
+
+def delegate_profile(*, check_write=True):
+    options = {"check_write": True} if check_write else {}
     with lab.gateway() as cli:
         result = resident.delegate_task(
-            cli, "read_customer_profile", policy, seed_profile=True,
+            cli, "read_customer_profile", profile_policy(), seed_profile=True, **options,
         )
-    _check_read_only_profile(result["result"])
+    access = result["result"]
+    if check_write:
+        _check_read_only_profile(access)
+    else:
+        _check_profile_read(access)
+    return result
+
+
+def check_delegated_profile_write():
+    with lab.gateway() as cli:
+        result = resident.delegate_task(
+            cli, "write_customer_profile", profile_policy(), seed_profile=True,
+        )
+    if result["result"]["result"] != "denied":
+        raise AssertionError("Expected the read-only policy to deny opening the profile for writing.")
     return result
 
 

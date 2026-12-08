@@ -1,0 +1,32 @@
+= Module 6 · Design layered guardrails
+
+The benchmark changed the input prompt while holding the Nemotron weights and the surrounding rails steady. A production policy can also change how it interprets model judgments, combines checks, or trains the classifier. These designs are for discussion. The hands-on benchmark remains the two Nemotron prompts.
+
+== Map classifier judgments to an application decision
+
+Nemotron can return a safety label and categories. A decision layer maps those findings to an outcome such as *allow*, *redact*, *block*, or *send for human review*. A policy can route an ambiguous category to review while blocking a category the application treats as high risk.
+
+Start with explicit rules. A separate decision model can combine multiple signals when rules are insufficient. Define which inputs it sees, which outcomes it may choose, and what happens when a signal is missing. Measure disagreement and calibration on held-out data. Give high-confidence deterministic blocks precedence when the policy requires them.
+
+== Apply checks in layers
+
+. Use Presidio and regex early to catch structured identifiers and known text patterns.
+. Use Nemotron for meaning and context, including inputs that pass pattern checks.
+. Apply application-specific rules to the model's category and confidence signals where available.
+. Evaluate generated content again before returning it. A safe input can still produce an unsafe response.
+
+A sequential policy can stop on a clear block and send ambiguous cases through the remaining checks. An ensemble can combine separate model judgments at the cost of latency. Record the layer that made the decisive call so you can trace overblocking and missed cases.
+
+== Choose between prompt revision and fine-tuning
+
+Few-shot prompting supplies examples at inference time. It is quick to test and revert. LoRA fine-tuning changes the classifier's behavior by training a small set of adapter weights on labeled examples. Use it when recurring errors point to an issue that prompt revisions do not resolve. Fine-tuning requires separate training, development, and held-out evaluation splits.
+
+Compare the base and tuned versions on the same held-out rows. Track false positives, false negatives, accuracy by category, and decision changes. Include neutral Korean examples and assess the effect on other languages before changing the deployed policy.
+
+== Discuss a design
+
+Pick a false positive and a false negative from the benchmark CSV. Decide whether each would be better handled by a prompt example, a category-specific decision rule, a second check, or model training. Explain which metrics would tell you whether that change was worthwhile.
+
+Explore {guardrail-source}/6_evaluate_guardrail_advanced.ipynb[the upstream advanced evaluation notebook] for examples of few-shot prompting, category filtering, layered policies, and LoRA.
+
+Return to xref:index.adoc[Workshop overview].

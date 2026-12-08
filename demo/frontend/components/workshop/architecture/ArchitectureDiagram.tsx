@@ -4,6 +4,7 @@ import type { RunView } from "@/lib/api";
 import type { ArchitectureCopy } from "@/lib/locales";
 import {
   codeExamples,
+  denialExamples,
   setupCliCommand,
   taskLifecycleCode,
 } from "./codeExamples";
@@ -125,9 +126,12 @@ export function ArchitectureDiagram({
 }) {
   const scenario = scenarioFor(stage);
   const scope = copy.scopes[scenario.scope];
-  const example = codeExamples[scenario.scope];
   const sandboxed = scenario.pattern !== "outside";
-  const task = scenario.task;
+  const tasks = scenario.tasks;
+  const task = tasks?.find(({ action }) => run?.running_action === action)
+    ?? tasks?.findLast(({ action }) => run?.results.some((result) => result.action === action))
+    ?? tasks?.[0];
+  const example = (task && denialExamples[task.action]) ?? codeExamples[scenario.scope];
   const taskResult = run?.results.find(
     (result) => result.action === task?.action,
   );
@@ -177,9 +181,14 @@ export function ArchitectureDiagram({
   const workerDetail = sandboxed
     ? "Python · resident.py"
     : "Python · demo/backend/agent.py";
-  const routes = scenario.routes.map((route) =>
-    describeRoute(route, observations, copy.routes),
-  );
+  const routes = scenario.routes.map((route) => describeRoute(
+    task ? {
+      ...route,
+      observations: route.observations.filter(({ action }) => action === task.action),
+    } : route,
+    observations,
+    copy.routes,
+  ));
   const internal = routes.filter((route) => route.local);
   const external = routes.filter((route) => !route.local);
 

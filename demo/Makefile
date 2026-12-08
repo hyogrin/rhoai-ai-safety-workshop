@@ -18,7 +18,7 @@ dev: ## Install the locked Python and frontend dependencies
 	cd "$(REPO_DIR)" && uv sync --locked --group web --group test
 	$(FRONTEND) ci
 
-start: ## Start the API and browser app together
+start: ## Sign in to OpenShift through a browser and start the app
 	$(UV_RUN) python demo/scripts/start_web.py $(BACKEND) -- $(FRONTEND) run dev
 
 stop: ## Stop the development servers started by make start in this checkout

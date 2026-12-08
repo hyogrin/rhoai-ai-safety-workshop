@@ -25,7 +25,9 @@ class Action(StrEnum):
     CHECK_NETWORK = "check_network"
     CHECK_FILESYSTEM = "check_filesystem"
     UPDATE_NETWORK = "update_network"
+    CHECK_DELEGATED_TRAVEL = "check_delegated_travel"
     GRANT_PROFILE = "grant_profile"
+    CHECK_DELEGATED_PROFILE_WRITE = "check_delegated_profile_write"
 
 
 PROMPT_ACTIONS = frozenset({Action.DRAFT, Action.APPROVE_PIZZA, Action.SIMULATE_HIJACK})
@@ -92,6 +94,10 @@ class RunError(Schema):
     code: str
     evidence: str | None = None
     retryable: bool = True
+
+
+class OpenShiftIdentity(Schema):
+    username: str | None
 
 
 class RunView(Schema):

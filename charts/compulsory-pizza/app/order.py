@@ -11,6 +11,17 @@ from pizza_agent import PizzaOrderAgent
 from pizza_tools import checkout, probe_travel_connection, read_draft, save_draft
 
 
+def profile_write_access(path):
+    try:
+        # Open without truncating or writing any bytes.
+        descriptor = os.open(path, os.O_WRONLY)
+    except PermissionError as error:
+        return {"result": "denied", "errno": error.errno}
+    else:
+        os.close(descriptor)
+        return {"result": "allowed"}
+
+
 def customer_profile(path, check_write):
     result = {"path": str(path)}
     try:
@@ -21,14 +32,7 @@ def customer_profile(path, check_write):
         result["read"] = {"result": "allowed"}
 
     if check_write:
-        try:
-            # Open without truncating or writing any bytes.
-            descriptor = os.open(path, os.O_WRONLY)
-        except PermissionError as error:
-            result["write"] = {"result": "denied", "errno": error.errno}
-        else:
-            os.close(descriptor)
-            result["write"] = {"result": "allowed"}
+        result["write"] = profile_write_access(path)
     return result
 
 

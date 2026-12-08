@@ -1,0 +1,163 @@
+{{- $host := required "routeHost is required" .Values.routeHost }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: workshop-backend
+  template:
+    metadata:
+      labels:
+        app: workshop-backend
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toJson . }}
+      {{- end }}
+      containers:
+        - name: backend
+          image: {{ required "images.backend is required" .Values.images.backend | quote }}
+          ports:
+            - name: http
+              containerPort: 7001
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: backend
+          env:
+            - name: WORKSHOP_PUBLIC_ORIGIN
+              value: {{ printf "https://%s" $host | quote }}
+            - name: WORKSHOP_CLUSTER_API
+              value: {{ required "clusterAPI is required" .Values.clusterAPI | quote }}
+            - name: WORKSHOP_OAUTH_ISSUER
+              value: {{ required "oauthIssuer is required" .Values.oauthIssuer | quote }}
+            - name: WORKSHOP_OAUTH_CLIENT_ID
+              value: {{ .Values.oauthClientID | quote }}
+            - name: WORKSHOP_OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.oauthSecretName | quote }}
+                  key: client-secret
+            - name: WORKSHOP_OAUTH_PARTICIPANTS
+              value: {{ required "participants is required" .Values.participants | toJson | quote }}
+            {{- if .Values.modelService }}
+            - name: PIZZA_MODEL_SERVICE
+              value: {{ .Values.modelService | quote }}
+            {{- with .Values.modelMaaSSubscription }}
+            - name: PIZZA_MAAS_SUBSCRIPTION
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.caConfigMap }}
+            - name: WORKSHOP_OAUTH_CA_FILE
+              value: /etc/workshop-ca/ca.crt
+          volumeMounts:
+            - name: workshop-ca
+              mountPath: /etc/workshop-ca
+              readOnly: true
+            {{- end }}
+          {{- if not .Values.modelService }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.modelSecretName | quote }}
+          {{- end }}
+      {{- if .Values.caConfigMap }}
+      volumes:
+        - name: workshop-ca
+          configMap:
+            name: {{ .Values.caConfigMap | quote }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector:
+    app: workshop-backend
+  ports:
+    - name: http
+      port: 7001
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: workshop-backend
+spec:
+  podSelector:
+    matchLabels:
+      app: workshop-backend
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: workshop-frontend
+      ports:
+        - protocol: TCP
+          port: 7001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: demo-app
+spec:
+  selector:
+    matchLabels:
+      app: workshop-frontend
+  template:
+    metadata:
+      labels:
+        app: workshop-frontend
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toJson . }}
+      {{- end }}
+      containers:
+        - name: frontend
+          image: {{ required "images.frontend is required" .Values.images.frontend | quote }}
+          ports:
+            - name: http
+              containerPort: 7000
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-app
+spec:
+  selector:
+    app: workshop-frontend
+  ports:
+    - name: http
+      port: 7000
+      targetPort: http
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: demo-app
+spec:
+  host: {{ $host | quote }}
+  to:
+    kind: Service
+    name: demo-app
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

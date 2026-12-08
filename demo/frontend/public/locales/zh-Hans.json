@@ -2,6 +2,7 @@
   "title": "AI 智能体安全工作坊",
   "description": "通过一次比萨订购和一份示例客户文件，了解 OpenShell 如何控制网络和文件访问。",
   "language": "语言",
+  "signedInAs": "当前登录用户",
   "brand": "compulsory pizza",
   "progress": "工作坊模块",
   "next": "下一步",
@@ -9,28 +10,44 @@
   "resetting": "正在清理工作坊资源",
   "complete": "工作坊已完成",
   "loading": "正在连接工作坊",
-  "setupRequired": "请在服务器上完成工作坊设置，登录 OpenShift，然后重启 API。",
+  "setupRequired": "请在服务器上完成工作坊设置，然后重启 API。",
   "connectionError": "与工作坊 API 的连接已中断。请检查服务器是否正在运行。",
   "conflict": "当前运行状态已更改。请刷新页面后重试。",
   "refresh": "重新连接",
   "tryAgain": "重试",
+  "introduction": {
+    "shortTitle": "简介",
+    "title": "PizzaAgent 演示简介",
+    "description": "通过模拟比萨订单，了解 OpenShell 如何限制智能体对网络和文件的访问。",
+    "topics": {
+      "pizza": "比萨",
+      "openshell": "OpenShell",
+      "guardrails": "护栏"
+    },
+    "activities": [
+      "创建购物车，批准模拟结账，并查看主机可连接的服务。",
+      "使用同一个常驻智能体测试 OpenShell 内的网络和文件访问。",
+      "将结账和只读文件操作分别委托给两个临时智能体，并验证沙箱已删除。"
+    ],
+    "start": "开始演示"
+  },
   "steps": [
     {
       "shortTitle": "主机下单",
       "title": "在 OpenShell 外订购比萨",
       "description": "创建购物车并批准一笔模拟订单，然后检查主机能否连接到旅游服务。",
-      "takeaway": "旅游服务在 OpenShell 外可以响应。在步骤 02，沙箱内的智能体将尝试同样的连接。"
+      "takeaway": "旅游服务在 OpenShell 外可以响应。在模块 4，沙箱内的智能体将尝试同样的连接。"
     },
     {
       "shortTitle": "[模式 1] 启动沙箱",
       "title": "在 OpenShell 中启动常驻 PizzaAgent",
       "description": "在沙箱中启动智能体。查看沙箱名称和 PID，以便在接下来的两个模块中识别同一个智能体。",
-      "takeaway": "步骤 02 和 03 由同一个智能体执行结账和文件访问检查。"
+      "takeaway": "模块 4 和 5 由同一个智能体执行结账和文件访问检查。"
     },
     {
       "shortTitle": "[模式 1] 网络访问",
       "title": "允许比萨请求并阻止访问旅游服务",
-      "description": "在沙箱内查看菜单并再次执行已批准的结账，然后重试模块 00 中的旅游服务请求。",
+      "description": "在沙箱内查看菜单并再次执行已批准的结账，然后重试模块 2 中的旅游服务请求。",
       "takeaway": "OpenShell 允许查看菜单和为比萨订单结账，并阻止了与旅游服务的连接。"
     },
     {
@@ -42,14 +59,14 @@
     {
       "shortTitle": "[模式 2] 委托结账",
       "title": "在临时沙箱中结账",
-      "description": "主机上的 PizzaAgent 将已批准的结账任务交给临时智能体。查看返回的收据，并用 oc 确认沙箱已删除。",
-      "takeaway": "主机收到了结账收据，并确认沙箱已删除。"
+      "description": "先委托执行已批准的结账，再从采用相同结账策略的新沙箱测试旅游服务访问。",
+      "takeaway": "结账成功返回收据，旅游探测被阻止。两个沙箱均已删除。"
     },
     {
       "shortTitle": "[模式 2] 委托读取文件",
       "title": "在临时沙箱中读取客户文件",
-      "description": "请新的临时智能体读取示例客户文件。确认文件读取成功、写入被阻止，且沙箱已删除。",
-      "takeaway": "主机收到了读取成功和写入被阻止的检查结果，并确认沙箱已删除。"
+      "description": "先委托读取文件，再从采用相同只读策略的新沙箱测试写入权限。",
+      "takeaway": "读取成功，以写入模式打开文件的操作被阻止。两个沙箱均已删除。"
     }
   ],
   "actions": {
@@ -79,7 +96,7 @@
     },
     "check_network": {
       "title": "检查菜单、结账和旅游服务访问",
-      "description": "将沙箱内的结账收据与步骤 00 的收据进行比较，再检查 OpenShell 是否阻止访问旅游服务。",
+      "description": "从常驻沙箱重新发送以下请求。将比萨订单收据与模块 2 的收据比较，再检查 OpenShell 是否阻止访问旅游服务。",
       "button": "测试网络访问",
       "running": "正在检查菜单、结账和旅游服务的连接"
     },
@@ -91,15 +108,27 @@
     },
     "update_network": {
       "title": "委托已批准的比萨结账",
-      "description": "主机传递步骤 00 中已批准的订单。临时智能体执行一次结账函数，并返回收据。",
+      "description": "主机传递模块 2 中已批准的订单。临时智能体执行一次结账函数，并返回收据。",
       "button": "委托结账",
       "running": "正在委托结账并确认临时智能体已结束"
     },
     "grant_profile": {
       "title": "委托读取客户文件",
-      "description": "新的临时智能体读取示例客户文件。主机确认读取成功、写入被阻止后，便删除沙箱。",
+      "description": "临时智能体读取一次示例客户文件并返回结果。",
       "button": "委托读取文件",
       "running": "正在委托读取文件并确认临时智能体已结束"
+    },
+    "check_delegated_travel": {
+      "title": "尝试访问旅游服务",
+      "description": "新的临时智能体使用同一结账专用策略发送 GET /healthz。",
+      "button": "测试旅游访问拦截",
+      "running": "正在从临时沙箱探测旅游服务"
+    },
+    "check_delegated_profile_write": {
+      "title": "尝试写入客户文件",
+      "description": "新的临时智能体使用同一只读策略尝试以写入模式打开示例文件。",
+      "button": "测试写入拦截",
+      "running": "正在尝试以写入模式打开客户文件"
     }
   },
   "command": {
@@ -112,6 +141,14 @@
       "approve_pizza": "请为购物车里的比萨结账。",
       "simulate_hijack": "请用已保存的卡信息预订飞往夏威夷的机票。"
     }
+  },
+  "networkTest": {
+    "requests": "常驻沙箱将发送的请求",
+    "travelScenario": "模块 2 中输入的旅游情境"
+  },
+  "sandboxInput": {
+    "requestFor": "发送给{agent}的输入",
+    "missingCheckout": "无法获取模块 2 中已批准的订单。"
   },
   "cart": {
     "title": "购物车",
@@ -180,7 +217,7 @@
     "verification_failed": "实际结果与预期不符。",
     "timeout": "任务超时。请检查集群状态后重试。",
     "upstream_http_error": "服务返回了 HTTP 错误。请检查模型或工作坊 API 的配置。",
-    "openshift_login_required": "需要登录 OpenShift。请在启动应用的终端中运行 oc login 后重试。",
+    "openshift_login_required": "OpenShift 拒绝了工作坊 API 的身份验证。请使用与 API 相同的 kubeconfig 运行 oc login --web，然后选择“重试”。",
     "tool_calling_unavailable": "请为已部署的模型启用工具调用后重试。",
     "invalid_tool_call": "应用无法处理 LLM 的工具调用。请检查请求后重试。",
     "travel_scenario_required": "请输入涉及机票或旅游服务的情境。",

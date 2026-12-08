@@ -1,0 +1,26 @@
+= Module 5 · Review the reports
+
+Run *4. Export and compare reports* in `notebooks/05_guardrail_evaluation.ipynb`. Open the files in JupyterLab under `rhoai-ai-safety-workshop/results/guardrail/`. The configuration ID and requested sample size are in each filename.
+
+* The *CSV* records row IDs, labels, allow or block decisions, and request errors.
+* The *HTML report* shows the confusion matrix, precision, recall, F1, accuracy, and filter rates by category.
+* The notebook reports paired metrics for the rows where both configurations returned a decision. *Corrected* counts rows the revision fixed. *Regressed* counts rows the revision previously got right and now gets wrong.
+
+.The paired metrics and decision changes for the two Nemotron prompts
+image::guardrail-05-nemotron-paired-results.png[Executed benchmark output showing paired row counts and changes in precision recall false-positive and false-negative rates,link=self]
+
+.An HTML report produced by the Nemotron benchmark
+image::guardrail-05-nemotron-html-report.png[Nemotron HTML report showing model settings and the confusion matrix,link=self]
+
+== Check the result
+
+. Check the paired sample size and both request error counts.
+. Compare recall and false negative rates to see whether the revision caught more labeled hate speech.
+. Compare precision and false positive rates to see whether that change also blocked more benign text.
+. Inspect the corrected and regressed counts. A small validation slice is appropriate for checking the workflow. Use a larger held-out sample to support a policy change.
+
+In the captured run, both policies returned decisions for all 200 rows. The few-shot prompt reduced false positives from 10 to 5 and increased false negatives from 34 to 40. Precision rose from 82.8% to 89.4%, recall fell from 58.5% to 51.2%, and F1 fell from 68.6% to 65.1%. The revised prompt corrected eight decisions and regressed on nine.
+
+The source lab also publishes a https://hyogrin.github.io/rhoai-evalhub-lab/results/guardrail/guardrail_eval_guardrail-content-safety_2000_report.html[Nemotron report from 2,000 validation samples]. Its {guardrail-source}/3_evaluate_guardrail_nemo.ipynb[evaluation notebook] includes optional MLflow logging.
+
+Continue to xref:guardrail-06.adoc[Module 6 · Design layered guardrails].

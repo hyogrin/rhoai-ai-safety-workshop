@@ -1,0 +1,55 @@
+{{- range $username, $namespaces := .Values.participants }}
+{{- if ne (len $namespaces) 2 }}
+{{- fail "Each participant requires a pizza namespace and OpenShell namespace" }}
+{{- end }}
+{{- range $index, $namespace := $namespaces }}
+{{- $role := ternary "workshop-pizza-access" "workshop-openshell-access" (eq $index 0) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $role }}
+  namespace: {{ $namespace | quote }}
+rules:
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+  - apiGroups: [""]
+    resources: [pods/portforward]
+    verbs: [get, create]
+  {{- if eq $index 0 }}
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  {{- end }}
+  {{- if eq $index 1 }}
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [openshell-client-tls]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [pods/exec]
+    verbs: [get, create]
+  - apiGroups: [agents.x-k8s.io]
+    resources: [sandboxes]
+    verbs: [get, list, patch]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $role }}
+  namespace: {{ $namespace | quote }}
+subjects:
+  - kind: User
+    apiGroup: rbac.authorization.k8s.io
+    name: {{ $username | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $role }}
+{{- end }}
+{{- end }}

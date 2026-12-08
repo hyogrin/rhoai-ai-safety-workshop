@@ -55,9 +55,34 @@ button:disabled {
 }
 
 .top-bar {
-  height: 68px;
   background: #fff;
   border-bottom: 1px solid var(--line);
+}
+
+.top-bar .shell,
+.top-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+
+.top-bar .shell {
+  min-height: 67px;
+  justify-content: space-between;
+  padding-block: 0.4rem;
+}
+
+.top-bar-actions {
+  max-width: 100%;
+}
+
+.workshop-username {
+  max-width: min(100%, 16rem);
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 .language-switch {
@@ -271,6 +296,65 @@ button:disabled {
   font-size: 0.92rem;
 }
 
+.introduction-topics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.4rem, 1.6vw, 0.85rem);
+  margin-bottom: 1.3rem;
+}
+
+.introduction-topics li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.55rem;
+  padding: clamp(0.6rem, 2vw, 1rem) 0.18rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafafa;
+  font-size: clamp(0.75rem, 2.6vw, 0.9rem);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.introduction-topic-icon {
+  display: grid;
+  place-items: center;
+  width: clamp(2.4rem, 7vw, 3.4rem);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.introduction-topics [data-topic="openshell"] .introduction-topic-icon {
+  background: #e7f0f6;
+  color: #25506a;
+}
+
+.introduction-topics [data-topic="guardrails"] .introduction-topic-icon {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.introduction-topic-icon :is(.pizza-symbol, .diagram-symbol) {
+  font-size: clamp(1.25rem, 4vw, 1.65rem);
+}
+
+.introduction-activities {
+  margin: 0 0 1.25rem;
+  padding-inline-start: 1.2rem;
+  list-style: disc;
+  line-height: 1.65;
+}
+
+.introduction-activities li + li {
+  margin-top: 0.4rem;
+}
+
 .action-card {
   padding: 1.1rem;
   border: 1px solid var(--line);
@@ -336,7 +420,7 @@ button:disabled {
   margin-top: 0.9rem;
   font-size: 0.8rem;
 }
-.command-field label,
+.command-field :is(label, h4),
 .tool-call span {
   font-weight: 680;
 }
@@ -362,6 +446,21 @@ button:disabled {
   background: var(--paper);
 }
 .tool-call code {
+  overflow-wrap: anywhere;
+}
+
+.request-targets {
+  display: grid;
+  gap: 0.5rem;
+}
+.request-targets li {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
   overflow-wrap: anywhere;
 }
 
@@ -523,6 +622,17 @@ button:disabled {
   font-weight: 700;
 }
 
+.task-verification h4 {
+  margin-top: 0.8rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.task-verification > div + div {
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+
 .task-verification p {
   margin-top: 0.45rem;
   color: var(--color-muted);
@@ -600,7 +710,7 @@ button:disabled {
     width: calc(100% - 2rem);
   }
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.8rem;
   }
   .stepper ol {
@@ -630,14 +740,8 @@ button:disabled {
 }
 
 @media (max-width: 540px) {
-  .top-bar {
-    height: auto;
-  }
   .top-bar .shell {
     min-height: 58px;
-    flex-wrap: wrap;
-    gap: 0.35rem 0.75rem;
-    padding-block: 0.4rem;
   }
   .brand {
     gap: 0.4rem;

@@ -1,3 +1,4 @@
+import type { Action } from "@/lib/api";
 import type { ArchitectureCopy } from "@/lib/locales";
 
 export const setupCliCommand = [
@@ -67,8 +68,7 @@ with SandboxClient.from_active_cluster(cluster="compulsory-pizza") as client:
   },
   checkout: {
     source: "steps.py · delegate_checkout()",
-    code: `policy = lab.initial_policy(allow_checkout=True)
-policy["network_policies"].pop("pizza_menu")
+    code: `policy = checkout_policy()
 with lab.gateway() as cli:
     result = resident.delegate_task(
         cli, "checkout_approved", policy,
@@ -77,10 +77,8 @@ with lab.gateway() as cli:
     )`,
   },
   profile: {
-    source: "steps.py · delegate_profile()",
-    code: `policy = lab.initial_policy()
-policy["network_policies"].clear()
-policy["filesystem_policy"]["read_only"].append("/sandbox")
+    source: "steps.py · delegate_profile(check_write=False)",
+    code: `policy = profile_policy()
 with lab.gateway() as cli:
     result = resident.delegate_task(
         cli, "read_customer_profile", policy, seed_profile=True,
@@ -90,3 +88,25 @@ with lab.gateway() as cli:
   keyof ArchitectureCopy["scopes"],
   { source: string; code: string }
 >;
+
+export const denialExamples: Partial<Record<Action, { source: string; code: string }>> = {
+  check_delegated_travel: {
+    source: "steps.py · check_delegated_travel()",
+    code: `with lab.gateway() as cli:
+    result = resident.delegate_task(
+        cli, "probe_travel_connection", checkout_policy(),
+    )
+lab.verify_network_denial(
+    result["result"], "Expected the checkout policy to block the travel connection"
+)`,
+  },
+  check_delegated_profile_write: {
+    source: "steps.py · check_delegated_profile_write()",
+    code: `with lab.gateway() as cli:
+    result = resident.delegate_task(
+        cli, "write_customer_profile", profile_policy(), seed_profile=True,
+    )
+if result["result"]["result"] != "denied":
+    raise AssertionError("Expected the read-only policy to deny opening the profile for writing.")`,
+  },
+};

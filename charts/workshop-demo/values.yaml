@@ -1,0 +1,26 @@
+images:
+  frontend: ""
+  backend: ""
+imagePullSecrets: []
+routeHost: ""
+clusterAPI: ""
+oauthIssuer: ""
+oauthClientID: ai-safety-workshop
+oauthSecretName: workshop-oauth
+modelSecretName: workshop-model
+modelService: ""
+modelMaaSSubscription: ""
+caConfigMap: ""
+
+# Enable the participant Web Terminal setup by supplying these non-secret values.
+setup: {}
+# setup:
+#   pizzaModelURL: https://model.example.com/v1/chat/completions
+#   pizzaModel: served-pizza-model-id
+#   pizzaModelAuth: token  # token or none
+#   guardrailsRoute: https://guardrails.example.com
+#   guardrailsModel: served-guardrails-model-id
+#   guardrailsSafetyModel: llama-31-nemotron-safety-guard
+
+# Map each OpenShift username to its pizza and OpenShell namespaces.
+participants: {}

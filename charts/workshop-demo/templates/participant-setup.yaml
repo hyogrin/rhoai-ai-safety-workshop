@@ -1,0 +1,55 @@
+{{- $setup := .Values.setup }}
+{{- if $setup }}
+{{- $auth := default "token" $setup.pizzaModelAuth }}
+{{- if not (has $auth (list "token" "none")) }}
+{{- fail "setup.pizzaModelAuth must be token or none" }}
+{{- end }}
+{{- range $username, $namespaces := .Values.participants }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$" $username) }}
+{{- fail "Web Terminal setup expects a Field Source project named for each participant" }}
+{{- end }}
+{{- $name := printf "ai-safety-setup-%s" $username }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace | quote }}
+data:
+  username: {{ $username | quote }}
+  workshopNamespace: {{ index $namespaces 0 | quote }}
+  openshellNamespace: {{ index $namespaces 1 | quote }}
+  demoURL: {{ printf "https://%s" $.Values.routeHost | quote }}
+  pizzaModelURL: {{ required "setup.pizzaModelURL is required" $setup.pizzaModelURL | quote }}
+  pizzaModel: {{ required "setup.pizzaModel is required" $setup.pizzaModel | quote }}
+  pizzaModelAuth: {{ $auth | quote }}
+  guardrailsRoute: {{ required "setup.guardrailsRoute is required" $setup.guardrailsRoute | quote }}
+  guardrailsModel: {{ required "setup.guardrailsModel is required" $setup.guardrailsModel | quote }}
+  guardrailsSafetyModel: {{ default "llama-31-nemotron-safety-guard" $setup.guardrailsSafetyModel | quote }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace | quote }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ $name }}]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace | quote }}
+subjects:
+  - kind: User
+    apiGroup: rbac.authorization.k8s.io
+    name: {{ $username | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+{{- end }}
+{{- end }}

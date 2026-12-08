@@ -1,0 +1,18 @@
+site:
+  title: AI Safety on Red Hat AI
+  start_page: ai-safety::index.adoc
+
+content:
+  sources:
+    - url: .
+      branches: HEAD
+      start_path: content
+
+ui:
+  bundle:
+    url: https://github.com/rhpds/rhdp_showroom_theme/releases/download/latest/ui-bundle.zip
+    snapshot: true
+
+output:
+  dir: ./site
+  clean: true
