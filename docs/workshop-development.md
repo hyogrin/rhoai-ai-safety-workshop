@@ -33,8 +33,8 @@ when configuring Showroom for a release.
 - Field Source prepares shared infrastructure and assigned namespaces. The
   administrator runs [`setup_ai_safety_by_users.sh`](https://github.com/jingggg-wenn/rhoai-field-source-setup-guide/blob/main/scripts/workshop-prep/setup_ai_safety_by_users.sh)
   to install the locked Python dependencies and Jupyter kernel in each
-  participant's existing `my-workbench`. Field Source Showroom automatically
-  attaches that Workbench.
+  participant's existing `my-workbench`. The Showroom uses the standard Field
+  Source setup with one Workbench per participant.
   [`scripts/init_env.sh`](../scripts/init_env.sh) is the developer installer
   and supports `--configure-only` for services already provisioned.
   [`scripts/deploy-workshop-demo.sh`](../scripts/deploy-workshop-demo.sh) and
