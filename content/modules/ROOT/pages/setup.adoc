@@ -1,13 +1,13 @@
 [#setup]
 = Set up your workshop
 
-Run one command in the OpenShift Web Terminal to deploy the Demo App and prepare your Workbench. Setup uses your OpenShift username as the project name. It deploys the demo and pizza services in that project and starts an OpenShell gateway in `pizza-shell-<username>`.
+Set your model connections in the OpenShift Web Terminal, then run the Setup command to deploy the Demo App and prepare your Workbench. Setup uses your OpenShift username as the project name. It deploys the demo and pizza services in that project and starts an OpenShell gateway in `pizza-shell-<username>`.
 
 Start with the Field Source `my-workbench` and model endpoints assigned by your instructor. The Workbench already has the notebook kernel and Python dependencies. Setup registers the demo's OpenShift sign-in callback and checks the model connections with your account.
 
 The Web Terminal runs in the OpenShift console. JupyterLab and its terminal run in your assigned Workbench. Setup clones the exercise repository into your Workbench with `git clone` and saves `.env` and your session in that checkout. For the Part 2 model requirements and steps to verify the Workbench `.env` and session, see xref:guardrail-02.adoc[Set up NeMo Guardrails].
 
-== Run Setup
+== Step 2.1 · Open the Web Terminal
 
 The *SW Sandbox Demo* tab may already appear in Showroom. Run Setup in the Web Terminal first because Setup creates the Route for the embedded demo.
 
@@ -21,8 +21,57 @@ endif::[]
 +
 .The Web Terminal open in the participant's OpenShift console
 image::setup-open-web-terminal.png["OpenShift console with the Web Terminal button in the masthead and a terminal prompt below",link=self]
-. Paste the command below. Setup uses your OpenShift session to obtain a key for the workshop MaaS endpoint. If your workshop uses a separate token-based endpoint, enter the key at the hidden prompt.
-+
+
+[#set-environment-variables]
+== Step 2.2 · Set environment variables
+
+Use the MaaS base URL, subscription API key, and served model ID from your instructor or the model you deployed in an earlier workshop. The Demo App uses this model for the pizza agent, so its serving runtime must support tool calling.
+
+[source,bash,role="execute"]
+----
+export LLM_BASE_URL="https://maas.apps.<cluster-domain>/<model-project>/<model-deployment>/v1"
+export LLM_MODEL="<served MaaS model ID>"
+----
+
+Copy the base URL and model ID from your MaaS endpoint. For example, a Gemma 4 E4B deployment in `user1` might have the base URL `https://maas.apps.ocp.example.com/user1/redhataigemma-4-e4b-it/v1` and model ID `publishers/user1/models/redhataigemma-4-e4b-it`. Use the exact ID accepted by your API. Setup adds `/v1` if needed and uses `/v1/chat/completions` for inference.
+
+Read and export your API key with the hidden prompt to keep it out of your terminal history.
+
+[source,bash,role="execute"]
+----
+read -rsp 'MaaS subscription API key: ' LLM_API_KEY && export LLM_API_KEY; printf '\n'
+----
+
+For Part 2, export the NeMo Route and model IDs provided by your instructor. The NeMo Route is a separate URL and uses your OpenShift session.
+
+[source,bash,role="execute"]
+----
+export GUARDRAILS_ROUTE="https://nemoguardrails-<guardrails-project>.apps.<cluster-domain>"
+export GUARDRAILS_MODEL="redhataigemma-4-e4b-it"
+export GUARDRAILS_SAFETY_MODEL="llama-31-nemotron-safety-guard"
+----
+
+Use the NeMo base URL and the IDs used in its registered configurations. For example, NeMo may use the internal chat model ID `redhataigemma-4-e4b-it` even when the MaaS API expects a publisher path. Instructors can find the NeMo deployment settings in xref:guardrail-02.adoc#deploy-the-models[Part 2, Module 2].
+
+Save and check your project name before deploying.
+
+[source,bash,role="execute"]
+----
+export NS=$(oc whoami)
+echo "Your project: $NS"
+----
+
+If your instructor confirms that the cluster is configured for model discovery, you can run Setup with the assigned `LLMInferenceService`, MaaS subscription, and NeMo Route. Use the exports above when connecting to endpoints or a key supplied for this lab.
+
+[#run-setup]
+== Step 2.3 · Run the deployment script
+
+Run the command below in the same OpenShift Web Terminal. The script detects your project from `oc whoami` and handles the following steps.
+
+. Deploys or updates the pizza services, OpenShell gateway, and Demo App in your assigned namespaces.
+. Creates the HTTPS Route and registers the OpenShift sign-in callback. The Demo App backend uses the supplied chat endpoint, model ID, and API key from a Secret in your project.
+. Prepares the Workbench checkout. After the model checks pass, it writes the chat and NeMo connection settings to the repository `.env` and saves your OpenShift session for the notebooks.
+
 [source,bash,role="execute",subs="attributes+"]
 ----
 (
@@ -32,7 +81,7 @@ image::setup-open-web-terminal.png["OpenShift console with the Web Terminal butt
 )
 ----
 
-== Check the result
+== Step 2.4 · Check the result
 
 Wait for *Setup complete*. Setup verifies the Deployments and Route in your project, checks the pizza model and all three registered NeMo configurations, and prints the served chat and safety model IDs for Part 2. It also prints your Demo App link.
 
@@ -52,6 +101,6 @@ ifdef::workbench_url[]
 You can also {workbench_url}[open your Workbench directly,window=_blank].
 endif::[]
 
-If your OpenShift session expires, reopen the Web Terminal and rerun the same command. Setup reuses a ready demo and refreshes the Workbench connection settings.
+If your OpenShift session expires, reopen the Web Terminal and rerun Setup to refresh the Workbench session. If your supplied MaaS key expires, enter and export the new key in Step 2.2 before rerunning Setup to update both the Demo App and the Workbench.
 
 Continue to xref:sandbox-01.adoc[Part 1 · SW Sandbox] or xref:guardrail-01.adoc[Part 2 · Guard Rail].

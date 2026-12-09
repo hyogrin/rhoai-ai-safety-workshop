@@ -17,6 +17,25 @@ for tool in oc helm jq od; do
   command -v "$tool" >/dev/null || fail "Required command: $tool"
 done
 
+chat_url=
+llm_api_key=${LLM_API_KEY:-}
+unset LLM_API_KEY
+if [[ -z "$values" && -n "${LLM_BASE_URL:-}${LLM_MODEL:-}$llm_api_key" ]]; then
+  [[ -n "${LLM_BASE_URL:-}" && -n "${LLM_MODEL:-}" && -n "$llm_api_key" ]] ||
+    fail "Set LLM_BASE_URL, LLM_API_KEY, and LLM_MODEL in the Web Terminal."
+  chat_url=${LLM_BASE_URL%/}
+  case "$chat_url" in
+    */v1/chat/completions) ;;
+    */v1) chat_url+=/chat/completions ;;
+    *) chat_url+=/v1/chat/completions ;;
+  esac
+  [[ "$chat_url" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?(/[a-zA-Z0-9_.-]+)*/v1/chat/completions$ &&
+     "$chat_url" != */./* && "$chat_url" != */../* ]] ||
+    fail "Set LLM_BASE_URL to your model's OpenAI-compatible HTTPS base URL."
+  [[ "$LLM_MODEL" != *[[:space:]]* && "$llm_api_key" != *[[:space:]]* ]] ||
+    fail "Enter a model ID and API key without whitespace."
+fi
+
 openshell_project=${OPEN_SHELL_NAMESPACE:-pizza-shell-$participant}
 for project in "$participant" "$openshell_project"; do
   [[ "$project" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ && ${#project} -le 63 ]] ||
@@ -46,10 +65,16 @@ if [[ -z "$values" ]]; then
   if ! helm -n "$participant" get values "$release" -o json 2>/dev/null | jq -e 'objects' > "$release_values"; then
     printf '{}\n' > "$release_values"
   fi
-  if jq -e '.setup | objects | length > 0' "$release_values" >/dev/null; then
-    values="$release_values"
+  model_values="$temporary/model-values.json"
+  if [[ -n "$chat_url" ]]; then
+    jq --arg chatURL "$chat_url" --arg chatModel "$LLM_MODEL" '. + {
+      modelService: "", modelMaaSSubscription: "", modelSecretName: "workshop-participant-model",
+      caConfigMap: (.caConfigMap // "kube-root-ca.crt")
+    } | .setup += {pizzaModelURL: $chatURL, pizzaModel: $chatModel, pizzaModelAuth: "token"}' \
+      "$release_values" > "$model_values"
+  elif jq -e '.setup | objects | length > 0' "$release_values" >/dev/null; then
+    cp "$release_values" "$model_values"
   else
-    values="$temporary/values.json"
     model_service=${PIZZA_MODEL_SERVICE:-$(jq -r '.modelService // empty' "$release_values")}
     model_service=${model_service:-$participant/redhataigemma-4-e4b-it}
     model_project=${model_service%/*}
@@ -63,23 +88,32 @@ if [[ -z "$values" ]]; then
     model_id=$(jq -er '.spec.model.name | strings | select(length > 0)' <<< "$model")
     [[ "$model_url" == "https://maas.$domain/"* ]] || fail "Publish $model_service through this cluster's MaaS gateway."
 
-    guardrails_route=${GUARDRAILS_ROUTE:-}
-    if [[ -z "$guardrails_route" ]]; then
-      guardrails_host=$(oc -n "${GUARDRAILS_NAMESPACE:-$participant}" get route nemoguardrails --request-timeout=15s \
-        -o 'jsonpath={.spec.host}') || fail "Prepare the workshop NeMo Route or set GUARDRAILS_ROUTE."
-      [[ -n "$guardrails_host" ]] || fail "The workshop NeMo Route has no hostname."
-      guardrails_route="https://$guardrails_host"
-    fi
     subscription=${PIZZA_MAAS_SUBSCRIPTION:-$(jq -r '.modelMaaSSubscription // empty' "$release_values")}
     jq --arg service "$model_service" --arg subscription "${subscription:-workshop-gemma4-premium}" \
-      --arg chatURL "${model_url%/}/v1/chat/completions" --arg chatModel "$model_id" \
-      --arg guardrailsRoute "$guardrails_route" --arg guardrailsModel "${GUARDRAILS_MODEL:-$model_id}" \
-      --arg safetyModel "${GUARDRAILS_SAFETY_MODEL:-llama-31-nemotron-safety-guard}" '. + {
+      --arg chatURL "${model_url%/}/v1/chat/completions" --arg chatModel "$model_id" '. + {
         modelService: $service, modelMaaSSubscription: $subscription, caConfigMap: (.caConfigMap // "kube-root-ca.crt"),
-        setup: {pizzaModelURL: $chatURL, pizzaModel: $chatModel, pizzaModelAuth: "maas",
-                guardrailsRoute: $guardrailsRoute, guardrailsModel: $guardrailsModel, guardrailsSafetyModel: $safetyModel}
-      }' "$release_values" > "$values"
+        setup: {pizzaModelURL: $chatURL, pizzaModel: $chatModel, pizzaModelAuth: "maas"}
+      }' "$release_values" > "$model_values"
   fi
+
+  guardrails_route=${GUARDRAILS_ROUTE:-$(jq -r '.setup.guardrailsRoute // empty' "$model_values")}
+  if [[ -z "$guardrails_route" ]]; then
+    guardrails_host=$(oc -n "${GUARDRAILS_NAMESPACE:-$participant}" get route nemoguardrails --request-timeout=15s \
+      -o 'jsonpath={.spec.host}') || fail "Prepare the workshop NeMo Route or set GUARDRAILS_ROUTE."
+    [[ -n "$guardrails_host" ]] || fail "The workshop NeMo Route has no hostname."
+    guardrails_route="https://$guardrails_host"
+  fi
+  guardrails_route=${guardrails_route%/}
+  [[ "$guardrails_route" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?(/[a-zA-Z0-9_.-]+)*$ &&
+     "$guardrails_route" != */v1 && "$guardrails_route" != */v1/chat/completions ]] ||
+    fail "Set GUARDRAILS_ROUTE to the NeMo HTTPS base URL without /v1 or /v1/chat/completions."
+
+  values="$temporary/values.json"
+  jq --arg route "$guardrails_route" --arg chat "${GUARDRAILS_MODEL:-}" --arg safety "${GUARDRAILS_SAFETY_MODEL:-}" '
+    .setup |= (.guardrailsRoute = $route |
+      .guardrailsModel = ([$chat, .guardrailsModel, .pizzaModel] | map(select(. != null and . != "")) | first) |
+      .guardrailsSafetyModel = ([$safety, .guardrailsSafetyModel, "llama-31-nemotron-safety-guard"] |
+        map(select(. != null and . != "")) | first))' "$model_values" > "$values"
 fi
 
 helm_options=(
@@ -103,6 +137,17 @@ jq -n --arg name "$client" --arg callback "$callback" --rawfile secret "$secret_
     apiVersion:"oauth.openshift.io/v1", kind:"OAuthClient", metadata:{name:$name},
     secret:$secret, redirectURIs:[$callback], grantMethod:"auto"}' |
   oc apply --server-side --field-manager=ai-safety-workshop -f -
+
+if [[ -n "$chat_url" ]]; then
+  printf '%s' "$llm_api_key" > "$temporary/model-key"
+  model_secret_version=$(oc -n "$participant" create secret generic workshop-participant-model \
+    --from-file="PIZZA_MODEL_TOKEN=$temporary/model-key" --from-literal="PIZZA_MODEL_URL=$chat_url" \
+    --from-literal="PIZZA_MODEL=$LLM_MODEL" --dry-run=client -o json |
+    oc -n "$participant" apply --server-side --field-manager=ai-safety-workshop -f - \
+      -o 'jsonpath={.metadata.resourceVersion}')
+  [[ -n "$model_secret_version" ]] || fail "Could not save the participant model key."
+  helm_options+=(--set-string "modelSecretVersion=$model_secret_version")
+fi
 
 helm upgrade --install "$release" "$chart" "${helm_options[@]}" --wait --timeout 5m
 oc -n "$participant" wait route/demo-app --timeout=90s \

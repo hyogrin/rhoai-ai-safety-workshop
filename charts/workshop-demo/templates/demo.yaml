@@ -18,9 +18,14 @@ spec:
     metadata:
       labels:
         app: workshop-backend
-      {{- if $backendLatest }}
+      {{- if or $backendLatest .Values.modelSecretVersion }}
       annotations:
+        {{- if $backendLatest }}
         workshop.compulsory-pizza/release-revision: {{ .Release.Revision | quote }}
+        {{- end }}
+        {{- with .Values.modelSecretVersion }}
+        workshop.compulsory-pizza/model-secret-version: {{ . | quote }}
+        {{- end }}
       {{- end }}
     spec:
       automountServiceAccountToken: false

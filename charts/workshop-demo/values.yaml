@@ -8,6 +8,7 @@ oauthIssuer: ""
 oauthClientID: ai-safety-workshop
 oauthSecretName: workshop-oauth
 modelSecretName: workshop-model
+modelSecretVersion: ""
 modelService: ""
 modelMaaSSubscription: ""
 caConfigMap: ""

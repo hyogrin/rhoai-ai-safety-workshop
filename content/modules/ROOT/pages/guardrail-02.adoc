@@ -9,7 +9,7 @@ The instructor deploys a main chat LLM and https://huggingface.co/nvidia/Llama-3
 
 == Step 2.1 · Generate your connection settings
 
-Run xref:setup.adoc#setup[Setup] in the OpenShift Web Terminal if you have not already run it for this workshop. Wait for `Setup complete` and check that all three Guardrails configurations passed the connection checks.
+In the OpenShift Web Terminal, xref:setup.adoc#set-environment-variables[set the MaaS and NeMo environment variables] and xref:setup.adoc#run-setup[run Setup] if you have not already done so. Setup records the NeMo Route and IDs in your Workbench `.env`. Wait for `Setup complete` and check that all three Guardrails configurations passed the connection checks.
 
 .Web Terminal Setup checks the model and all three NeMo configurations
 image::setup-ready.png[Web Terminal showing the model and Guardrails connection checks followed by Setup complete,link=self]
@@ -42,7 +42,7 @@ KUBECONFIG=/opt/app-root/src/rhoai-ai-safety-workshop/.workshop/workbench-kubeco
 * `GUARDRAILS_MODEL` is the served ID of the main chat model. `GUARDRAILS_SAFETY_MODEL` identifies the Nemotron model used by the registered policies.
 * `KUBECONFIG` points to the private OpenShift session file created by Setup. The notebooks use that session to authenticate to NeMo. Keep the file private.
 
-If `.env` is missing or incomplete, rerun xref:setup.adoc#setup[Setup] in the OpenShift Web Terminal. If your instructor provides a standalone environment, use `.env.example` as a reference and add the three `GUARDRAILS_*` settings to the repository `.env`. Set `KUBECONFIG` to your authenticated config file if it is outside the default `oc` configuration. Keep the existing settings for Part 1.
+If `.env` is missing or incomplete, confirm the NeMo values with your instructor, xref:setup.adoc#set-environment-variables[export them in the OpenShift Web Terminal], and xref:setup.adoc#run-setup[rerun Setup]. If your instructor provides a standalone environment, use `.env.example` as a reference and add the three `GUARDRAILS_*` settings to the repository `.env`. Set `KUBECONFIG` to your authenticated config file if it is outside the default `oc` configuration. Keep the existing settings for Part 1.
 
 == Step 2.4 · Verify your OpenShift session
 

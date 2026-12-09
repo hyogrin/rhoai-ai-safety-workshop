@@ -9,22 +9,31 @@ revision=${1:-main}
 [[ "$revision" =~ ^[a-zA-Z0-9][a-zA-Z0-9./_-]*$ ]] || fail "Use a valid workshop branch or tag."
 command -v oc >/dev/null || fail "Open the Web Terminal in the OpenShift console."
 
+llm_api_key=${LLM_API_KEY:-}
+unset LLM_API_KEY
+if [[ -n "${LLM_BASE_URL:-}${LLM_MODEL:-}$llm_api_key" ]]; then
+  [[ -n "${LLM_BASE_URL:-}" && -n "${LLM_MODEL:-}" && -n "$llm_api_key" ]] ||
+    fail "Set LLM_BASE_URL, LLM_API_KEY, and LLM_MODEL in the Web Terminal."
+fi
+explicit_settings=${LLM_BASE_URL:-}${GUARDRAILS_ROUTE:-}${GUARDRAILS_MODEL:-}${GUARDRAILS_SAFETY_MODEL:-}
+
 username=$(oc whoami --request-timeout=15s)
 [[ "$username" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] ||
   fail "Open the Web Terminal with your assigned workshop account."
 project=$username
 repository=https://github.com/hyogrin/rhoai-ai-safety-workshop.git
+printf 'Your project: %s\n' "$project"
 
 deploy_demo() (
   if [[ -n ${BASH_SOURCE[0]:-} && -f "$(dirname -- "${BASH_SOURCE[0]}")/deploy-workshop-demo.sh" ]]; then
-    bash "$(dirname -- "${BASH_SOURCE[0]}")/deploy-workshop-demo.sh" "$username"
+    LLM_API_KEY="$llm_api_key" bash "$(dirname -- "${BASH_SOURCE[0]}")/deploy-workshop-demo.sh" "$username"
     exit
   fi
   command -v git >/dev/null || fail "Git is required in the OpenShift Web Terminal."
   checkout=$(mktemp -d)
   trap 'rm -rf -- "$checkout"' EXIT
   git clone --quiet --depth 1 --branch "$revision" "$repository" "$checkout" </dev/null
-  bash "$checkout/scripts/deploy-workshop-demo.sh" "$username"
+  LLM_API_KEY="$llm_api_key" bash "$checkout/scripts/deploy-workshop-demo.sh" "$username"
 )
 
 demo_ready() {
@@ -58,14 +67,19 @@ container=$(oc -n "$project" get notebooks.kubeflow.org "$workbench" --ignore-no
 oc -n "$project" rollout status "statefulset/$workbench" --timeout=120s ||
   fail "Start the assigned Workbench in OpenShift AI and rerun Setup."
 
-if [[ -n "${WORKSHOP_SETUP_NAMESPACE:-}" ]]; then
+if [[ -z "$explicit_settings" && -n "${WORKSHOP_SETUP_NAMESPACE:-}" ]]; then
   config=$(read_settings "$WORKSHOP_SETUP_NAMESPACE") || fail "Workshop settings for $username are missing or inaccessible."
 else
+  [[ -z "${WORKSHOP_SETUP_NAMESPACE:-}" || "$WORKSHOP_SETUP_NAMESPACE" == "$project" ]] ||
+    fail "Unset WORKSHOP_SETUP_NAMESPACE to deploy with your model settings in $project."
   command -v jq >/dev/null || fail "jq is required in the OpenShift Web Terminal."
-  config=$(read_settings "$project" 2>/dev/null) || config=
+  config=
+  if [[ -z "$explicit_settings" ]]; then
+    config=$(read_settings "$project" 2>/dev/null) || config=
+  fi
   if [[ -n "$config" ]] && demo_ready 2>/dev/null; then
     echo "Reusing the demo in $project."
-  elif [[ -z "$config" ]] && config=$(read_settings ai-safety-demo 2>/dev/null) && [[ -n "$config" ]]; then
+  elif [[ -z "$explicit_settings" && -z "$config" ]] && config=$(read_settings ai-safety-demo 2>/dev/null) && [[ -n "$config" ]]; then
     echo "Using the demo assigned to $username."
   else
     echo "Deploying the demo in $project."
@@ -87,7 +101,7 @@ done
 
 # Earlier demo releases recorded MaaS as token authentication in the Setup ConfigMap.
 subscription=${fields[10]:-}
-if [[ "${fields[6]}" == token && "${fields[4]}" == https://maas.* ]]; then
+if [[ -z "$llm_api_key" && "${fields[6]}" == token && "${fields[4]}" == https://maas.* ]]; then
   domain=$(oc get ingress.config.openshift.io cluster -o 'jsonpath={.spec.domain}' --request-timeout=15s 2>/dev/null) || domain=
   if [[ -n "$domain" && "${fields[4]}" == "https://maas.$domain/"* ]]; then
     subscription=$(oc -n "${fields[1]}" get deployment/backend --request-timeout=15s \
@@ -114,9 +128,12 @@ token=$(oc whoami -t --request-timeout=15s)
 model_key=
 case "${fields[6]}" in
   token)
-    IFS= read -rs -p "Paste your pizza model API key: " model_key </dev/tty
-    printf '\n' >&2
-    [[ -n "$model_key" ]] || fail "A participant model API key is required."
+    model_key=$llm_api_key
+    if [[ -z "$model_key" ]]; then
+      IFS= read -rs -p "Paste your pizza model API key: " model_key </dev/tty
+      printf '\n' >&2
+      [[ -n "$model_key" ]] || fail "A participant model API key is required."
+    fi
     ;;
   maas|none) ;;
   *) fail "Unknown model authentication setting. Check with your instructor." ;;

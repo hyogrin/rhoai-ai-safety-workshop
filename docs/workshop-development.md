@@ -42,6 +42,10 @@ when configuring Showroom for a release.
   OAuth settings, participant mappings, and the optional Setup ConfigMap.
 - The [participant Setup page](../content/modules/ROOT/pages/setup.adoc) runs
   [`scripts/setup-workshop.sh`](../scripts/setup-workshop.sh) in the Web Terminal.
+  Export `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` together to configure a
+  supplied endpoint. The backend takes these settings from its project Secret,
+  and the Workbench receives the supplied key over standard input. The
+  `GUARDRAILS_*` overrides define the NeMo connection for the Workbench.
   It deploys the participant's demo, clones the exercises into the assigned
   Workbench, and adds the workshop package to the prepared Python environment.
   [`setup-workbench.py`](../scripts/setup-workbench.py) verifies the model
