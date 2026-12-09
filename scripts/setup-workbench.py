@@ -11,6 +11,7 @@ from urllib.request import Request, build_opener
 
 from dotenv import dotenv_values
 
+from pizza_workshop import maas_key
 from pizza_workshop.guardrails import (
     BASELINE_CONFIG,
     FEW_SHOT_CONFIG,
@@ -59,10 +60,12 @@ def probe_connections(demo_url, pizza_url, pizza_model, model_key, guardrails_ro
 
 
 def configure(api, ca, username, pizza_namespace, openshell_namespace, demo_url, pizza_url, pizza_model,
-              model_auth, guardrails_route, guardrails_model, safety_model=""):
+              model_auth, guardrails_route, guardrails_model, safety_model="", maas_subscription=""):
     token, model_key = sys.stdin.readline().rstrip("\n"), sys.stdin.readline().rstrip("\n")
     if not token or (model_auth == "token" and not model_key):
         raise ValueError("Restart Setup with your participant credentials.")
+    if model_auth == "maas" and not maas_subscription:
+        raise ValueError("Set the workshop MaaS subscription before running Setup.")
     for url in (api, demo_url, pizza_url, guardrails_route):
         https_url(url)
     if not pizza_url.endswith("/v1/chat/completions") or guardrails_route.rstrip("/").endswith(
@@ -110,6 +113,8 @@ def configure(api, ca, username, pizza_namespace, openshell_namespace, demo_url,
             raise RuntimeError("The Workbench could not use your OpenShift session. Reopen Web Terminal and rerun Setup.")
 
         subprocess.run(["bash", "scripts/init_env.sh", "--configure-only"], env=environment, check=True)
+        if maas_subscription:
+            model_key = maas_key(pizza_url, maas_subscription, env=environment)
         probe_connections(demo_url, pizza_url, pizza_model, model_key, guardrails_route, guardrails_model, token)
         print(f"Guardrails chat model: {guardrails_model}")
         print(f"Guardrails safety model: {safety_model}")
@@ -118,10 +123,10 @@ def configure(api, ca, username, pizza_namespace, openshell_namespace, demo_url,
         settings.update({
             "KUBECONFIG": str(kubeconfig),
             "PIZZA_MODEL_SERVICE": "",
-            "PIZZA_MAAS_SUBSCRIPTION": "",
+            "PIZZA_MAAS_SUBSCRIPTION": maas_subscription,
             "PIZZA_MODEL_URL": pizza_url,
             "PIZZA_MODEL": pizza_model,
-            "PIZZA_MODEL_TOKEN": model_key,
+            "PIZZA_MODEL_TOKEN": "" if maas_subscription else model_key,
             "GUARDRAILS_ROUTE": guardrails_route,
             "GUARDRAILS_MODEL": guardrails_model,
             "GUARDRAILS_SAFETY_MODEL": safety_model,

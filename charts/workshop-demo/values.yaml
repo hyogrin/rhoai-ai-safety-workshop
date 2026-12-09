@@ -1,6 +1,6 @@
 images:
-  frontend: ""
-  backend: ""
+  frontend: quay.io/rh-ee-hyochoi/ai-safety-frontend:latest
+  backend: quay.io/rh-ee-hyochoi/ai-safety-backend:latest
 imagePullSecrets: []
 routeHost: ""
 clusterAPI: ""
@@ -17,7 +17,7 @@ setup: {}
 # setup:
 #   pizzaModelURL: https://model.example.com/v1/chat/completions
 #   pizzaModel: served-pizza-model-id
-#   pizzaModelAuth: token  # token or none
+#   pizzaModelAuth: maas  # maas, token, or none
 #   guardrailsRoute: https://guardrails.example.com
 #   guardrailsModel: served-guardrails-model-id
 #   guardrailsSafetyModel: llama-31-nemotron-safety-guard

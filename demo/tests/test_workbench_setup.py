@@ -25,21 +25,26 @@ ARGS = (
 
 
 @pytest.mark.parametrize("reachable", [True, False])
+@pytest.mark.parametrize("model_auth", ["token", "maas"])
 @pytest.mark.parametrize("safety_args, safety_model", [
     ((), "llama-31-nemotron-safety-guard"),
     (("nemotron-workshop-id",), "nemotron-workshop-id"),
 ])
 def test_setup_applies_settings_only_after_connection_checks(
-    tmp_path, monkeypatch, reachable, safety_args, safety_model,
+    tmp_path, monkeypatch, reachable, model_auth, safety_args, safety_model,
 ):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("sys.stdin", StringIO("participant-session\nparticipant-model-key\n"))
+    model_key = "" if model_auth == "maas" else "participant-model-key"
+    monkeypatch.setattr("sys.stdin", StringIO(f"participant-session\n{model_key}\n"))
     env_file = Path(".env")
     env_file.write_text("CUSTOM_SETTING=keep\nPIZZA_MODEL_SERVICE=previous-service\n")
     kubeconfig = Path(".workshop/workbench-kubeconfig")
     kubeconfig.parent.mkdir()
     kubeconfig.write_text("existing login")
     configure = run_path(str(SETUP))["configure"]
+    args = (*ARGS[:8], model_auth, *ARGS[9:])
+    subscription = "workshop-subscription" if model_auth == "maas" else ""
+    optional_args = (safety_args[0] if safety_args else "", subscription) if subscription else safety_args
 
     def command(args, *, env, **options):
         requested_kubeconfig = json.loads(Path(env["KUBECONFIG"]).read_text())
@@ -64,20 +69,29 @@ def test_setup_applies_settings_only_after_connection_checks(
         if not reachable:
             raise RuntimeError("Route unavailable")
 
+    def issue_key(url, name, *, env):
+        assert name == subscription
+        assert url == ARGS[6]
+        assert Path(env["KUBECONFIG"]).parent != kubeconfig.parent
+        assert json.loads(Path(env["KUBECONFIG"]).read_text())["users"][0]["user"]["token"] == "participant-session"
+        return "participant-model-key"
+
     monkeypatch.setattr("subprocess.run", command)
     monkeypatch.setitem(configure.__globals__, "probe_connections", probe)
+    monkeypatch.setitem(configure.__globals__, "maas_key", issue_key)
     if not reachable:
         with pytest.raises(RuntimeError, match="Route unavailable"):
-            configure(*ARGS, *safety_args)
+            configure(*args, *optional_args)
         assert env_file.read_text() == "CUSTOM_SETTING=keep\nPIZZA_MODEL_SERVICE=previous-service\n"
         assert kubeconfig.read_text() == "existing login"
         return
 
-    configure(*ARGS, *safety_args)
+    configure(*args, *optional_args)
     env = dotenv_values(env_file)
     assert env["CUSTOM_SETTING"] == "keep"
     assert env["PIZZA_MODEL_SERVICE"] == ""
-    assert env["PIZZA_MODEL_TOKEN"] == "participant-model-key"
+    assert env["PIZZA_MODEL_TOKEN"] == model_key
+    assert env["PIZZA_MAAS_SUBSCRIPTION"] == subscription
     assert env["GUARDRAILS_SAFETY_MODEL"] == safety_model
     assert env["KUBECONFIG"] == str(kubeconfig.resolve())
     assert "participant-session" not in env_file.read_text()

@@ -12,7 +12,7 @@ Follow a pizza agent through two kinds of safety controls. OpenShell limits whic
 
 Your instructor prepares these services and assigns your account before the workshop.
 
-* *OpenShift and Red Hat OpenShift AI 3.5* with the Web Terminal Operator, a dedicated project named for your workshop account, and a Ready JupyterLab Workbench. The Workbench needs Git, curl, tar, and outbound access to the workshop routes, Python dependencies, and K-MHaS on Hugging Face.
+* *OpenShift and Red Hat OpenShift AI 3.5* with the Web Terminal Operator, a dedicated project named for your workshop account, and a Ready Field Source `my-workbench` with the workshop Python environment and kernel. The Workbench needs outbound access to the workshop routes and K-MHaS on Hugging Face.
 * *Part 1 services* including the Demo App with OpenShift OAuth, the Agent Sandbox controller, an OpenShell gateway and mock pizza APIs for your account, and an OpenAI-compatible chat model that supports tool calling.
 * *Part 2 services* including the TrustyAI Operator, a NeMo Guardrails route that accepts your OpenShift session, and two reachable models. The main chat LLM generates responses. Nemotron Safety Guard 8B classifies input and output. The instructor registers the regex baseline and both Nemotron prompt configurations on the same NeMo service.
 * *Your credentials* for the OpenShift console and any personal API key required by the pizza model. Your instructor provides the key or shows where to issue it.
@@ -20,6 +20,8 @@ Your instructor prepares these services and assigns your account before the work
 [TIP]
 ====
 For a scripted environment setup (MaaS gateway, operators, dashboard features, DevSpaces, and more), see the {field-source-repo}[RHOAI 3.5 Field Source Setup Guide,window=_blank] repo. To enable all features, run the {field-source-repo}/blob/main/scripts/field-source-enable-all-features-35.sh[field-source-enable-all-features-35.sh,window=_blank] script. For the quick workshop setup, follow the {field-source-repo}/blob/main/scripts/WORKSHOP-SETUP.md[Workshop Setup Guide,window=_blank].
+
+Your instructor follows the {field-source-repo}/blob/main/scripts/workshop-prep/README.md#ai-safety-on-red-hat-ai[Field Source workshop preparation steps,window=_blank] and runs `setup_ai_safety_by_users.sh` to prepare the Python dependencies and kernel in each participant's existing Workbench.
 ====
 
 Run xref:setup.adoc[Setup] in the OpenShift Web Terminal before opening the exercises.

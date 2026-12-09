@@ -1,4 +1,8 @@
 {{- $host := required "routeHost is required" .Values.routeHost }}
+{{- $backendImage := required "images.backend is required" .Values.images.backend }}
+{{- $frontendImage := required "images.frontend is required" .Values.images.frontend }}
+{{- $backendLatest := hasSuffix ":latest" $backendImage }}
+{{- $frontendLatest := hasSuffix ":latest" $frontendImage }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -14,6 +18,10 @@ spec:
     metadata:
       labels:
         app: workshop-backend
+      {{- if $backendLatest }}
+      annotations:
+        workshop.compulsory-pizza/release-revision: {{ .Release.Revision | quote }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 120
@@ -22,7 +30,10 @@ spec:
       {{- end }}
       containers:
         - name: backend
-          image: {{ required "images.backend is required" .Values.images.backend | quote }}
+          image: {{ $backendImage | quote }}
+          {{- if $backendLatest }}
+          imagePullPolicy: Always
+          {{- end }}
           ports:
             - name: http
               containerPort: 7001
@@ -119,6 +130,10 @@ spec:
     metadata:
       labels:
         app: workshop-frontend
+      {{- if $frontendLatest }}
+      annotations:
+        workshop.compulsory-pizza/release-revision: {{ .Release.Revision | quote }}
+      {{- end }}
     spec:
       automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
@@ -126,7 +141,10 @@ spec:
       {{- end }}
       containers:
         - name: frontend
-          image: {{ required "images.frontend is required" .Values.images.frontend | quote }}
+          image: {{ $frontendImage | quote }}
+          {{- if $frontendLatest }}
+          imagePullPolicy: Always
+          {{- end }}
           ports:
             - name: http
               containerPort: 7000

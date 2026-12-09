@@ -274,15 +274,15 @@ def serving_endpoint(service):
     return status["url"].rstrip("/") + "/v1/chat/completions", obj["spec"]["model"]["name"]
 
 
-def maas_key(model_url, subscription):
+def maas_key(model_url, subscription, *, env=None):
     """Issue a one-hour inference key using this cluster's own MaaS management endpoint."""
-    domain = run("oc", "get", "ingress.config.openshift.io", "cluster", "-o", "jsonpath={.spec.domain}").strip()
+    domain = run("oc", "get", "ingress.config.openshift.io", "cluster", "-o", "jsonpath={.spec.domain}", env=env).strip()
     host = f"maas.{domain}"
     endpoint = urlsplit(model_url)
     if endpoint.scheme != "https" or endpoint.hostname != host or endpoint.port not in (None, 443):
         raise ValueError("For a custom serving host, supply its own serving token.")
     access = current_access()
-    login = access.token if access else run("oc", "whoami", "--show-token").strip()
+    login = access.token if access else run("oc", "whoami", "--show-token", env=env).strip()
     request = {"name": "compulsory-pizza", "subscription": subscription, "expiresIn": "1h", "ephemeral": True}
     response = run(
         "curl", "--disable", "--silent", "--show-error", "--fail", "--max-time", "30",

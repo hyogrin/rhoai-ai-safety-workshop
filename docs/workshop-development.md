@@ -2,8 +2,8 @@
 
 Use the [project skill](../.agents/skills/rhoai-lab-dev/SKILL.md) for the common
 workflow and the [README](../README.md) for local startup and notebook execution.
-Use the [Showroom deployment guide](showroom-deployment.md) when changing
-operator setup or publishing a release.
+Use the [Field Source Showroom script](https://github.com/jingggg-wenn/rhoai-field-source-setup-guide/blob/main/scripts/workshop-prep/deploy-showroom.sh)
+when configuring Showroom for a release.
 
 ## Change the shared exercise first
 
@@ -30,7 +30,11 @@ operator setup or publishing a release.
 
 ## Keep operator setup and participant setup reproducible
 
-- The operator prepares shared infrastructure and assigned namespaces.
+- Field Source prepares shared infrastructure and assigned namespaces. The
+  administrator runs [`setup_ai_safety_by_users.sh`](https://github.com/jingggg-wenn/rhoai-field-source-setup-guide/blob/main/scripts/workshop-prep/setup_ai_safety_by_users.sh)
+  to install the locked Python dependencies and Jupyter kernel in each
+  participant's existing `my-workbench`. Field Source Showroom automatically
+  attaches that Workbench.
   [`scripts/init_env.sh`](../scripts/init_env.sh) is the developer installer
   and supports `--configure-only` for services already provisioned.
   [`scripts/deploy-workshop-demo.sh`](../scripts/deploy-workshop-demo.sh) and
@@ -38,12 +42,12 @@ operator setup or publishing a release.
   OAuth settings, participant mappings, and the optional Setup ConfigMap.
 - The [participant Setup page](../content/modules/ROOT/pages/setup.adoc) runs
   [`scripts/setup-workshop.sh`](../scripts/setup-workshop.sh) in the Web Terminal.
-  It uses the assigned Workbench and hands off to
-  [`setup-workbench.sh`](../scripts/setup-workbench.sh) and
-  [`setup-workbench.py`](../scripts/setup-workbench.py) for the locked
-  dependencies, kernel, connection checks, and private settings. Confirm
-  the cluster context and namespaces before authorized live changes. Verify
-  first setup and rerun from a participant account when changing this path.
+  It deploys the participant's demo, clones the exercises into the assigned
+  Workbench, and adds the workshop package to the prepared Python environment.
+  [`setup-workbench.py`](../scripts/setup-workbench.py) verifies the model
+  connections and saves settings using the participant's OpenShift session.
+  Confirm the cluster context and namespaces before authorized live changes.
+  Verify first setup and rerun from a participant account when changing this path.
 - Use [`.env.example`](../.env.example) for configuration names and
   placeholders. The root `.env` holds local connection settings.
   The `.workshop/` directory holds private session files and exercise evidence.
@@ -70,8 +74,8 @@ operator setup or publishing a release.
 - For live Playwright verification, start an idle local app using
   `make -C demo start` with a prepared cluster and a tool-enabled model.
   Run `make -C demo test-e2e`. Set `WORKSHOP_TEST_URL` for a non-default
-  local base URL. Follow the [deployment guide](showroom-deployment.md)
-  to verify hosted sign-in and the Workbench with a participant account.
+  local base URL. Use the [Setup page](../content/modules/ROOT/pages/setup.adoc)
+  to verify the hosted deployment, sign-in, and Workbench with a participant account.
 - Update the relevant [Showroom pages](../content/modules/ROOT/pages/) and
   [navigation](../content/modules/ROOT/nav.adoc). Follow the
   [screenshot inventory](../content/SCREENSHOTS.md) for capture sources and
@@ -88,4 +92,4 @@ npx --yes --package @antora/cli@3.2.3 --package @antora/site-generator@3.2.3 \
 When releasing, use the same revision for the demo images, workshop content,
 Setup script, and participant checkout. Set `workshop-ref` in
 [`content/antora.yml`](../content/antora.yml) to the branch or tag used
-by Showroom, and follow the deployment guide to validate the published links.
+by Showroom, and run the published Setup command to validate the release.

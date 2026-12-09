@@ -1,9 +1,11 @@
 [#setup]
 = Set up your workshop
 
-Run one command in the OpenShift Web Terminal. It uses your console session to find your assigned project and Workbench, prepare the notebooks and their kernel, and check the demo and model connections.
+Run one command in the OpenShift Web Terminal to deploy the Demo App and prepare your Workbench. Setup uses your OpenShift username as the project name. It deploys the demo and pizza services in that project and starts an OpenShell gateway in `pizza-shell-<username>`.
 
-The Web Terminal runs in the OpenShift console. JupyterLab and its terminal run in your assigned Workbench. Setup writes `.env` and the Workbench session there. For the Part 2 model requirements, the source lab variables, and the mapping to your Workbench settings, see xref:guardrail-02.adoc[Set up NeMo Guardrails].
+Start with the Field Source `my-workbench` and model endpoints assigned by your instructor. The Workbench already has the notebook kernel and Python dependencies. Setup registers the demo's OpenShift sign-in callback and checks the model connections with your account.
+
+The Web Terminal runs in the OpenShift console. JupyterLab and its terminal run in your assigned Workbench. Setup clones the exercise repository into your Workbench with `git clone` and saves `.env` and your session in that checkout. For the Part 2 model requirements, the source lab variables, and the mapping to your Workbench settings, see xref:guardrail-02.adoc[Set up NeMo Guardrails].
 
 == Run Setup
 
@@ -17,7 +19,7 @@ endif::[]
 +
 .The Web Terminal icon in the OpenShift console
 image::setup-open-web-terminal.png["OpenShift console masthead with the Web Terminal icon visible"]
-. Paste the command below. If prompted, enter your personal pizza model API key. The terminal hides it as you type.
+. Paste the command below. Setup uses your OpenShift session to obtain a key for the workshop MaaS endpoint. If your workshop uses a separate token-based endpoint, enter the key at the hidden prompt.
 +
 [source,bash,role="execute",subs="attributes+"]
 ----
@@ -30,12 +32,15 @@ image::setup-open-web-terminal.png["OpenShift console masthead with the Web Term
 
 == Check the result
 
-Wait for *Setup complete*. Setup verifies your session from the Workbench, checks the pizza model and all three registered NeMo configurations, and prints the served chat and safety model IDs for Part 2. It also prints your Demo App link.
+Wait for *Setup complete*. Setup verifies the Deployments and Route in your project, checks the pizza model and all three registered NeMo configurations, and prints the served chat and safety model IDs for Part 2. It also prints your Demo App link.
+
+.The demo, admitted Route, and OpenShell gateway for a participant project
+image::setup-user2-demo-deployment.png["Web Terminal showing both demo Deployments ready, the admitted HTTPS Route, and the OpenShell gateway running",link=self]
 
 .A successful Setup in the OpenShift Web Terminal
 image::setup-ready.png["Web Terminal showing the connection checks and the Setup complete message"]
 
-* Open *Demo App* in its own browser tab. Sign in with your workshop account if prompted and check the username beside the language selector. Choose *English* to follow the labels in the guide.
+* Open the *Demo App* tab or the URL printed by Setup. Sign in with your workshop account if prompted and check the username beside the language selector. Choose *English* to follow the labels in the guide.
 * Open *Workbench* and navigate to `rhoai-ai-safety-workshop/notebooks/`. Select *Python 3.12 (compulsory pizza)* when you open a notebook. Refresh JupyterLab if it was already open during Setup.
 
 .The workshop notebooks and selected Python kernel in JupyterLab
@@ -45,6 +50,6 @@ ifdef::workbench_url[]
 You can also {workbench_url}[open your Workbench directly,window=_blank].
 endif::[]
 
-If your OpenShift session or model key expires, reopen the Web Terminal and rerun the same command. Setup refreshes the connection settings and reuses the checkout.
+If your OpenShift session expires, reopen the Web Terminal and rerun the same command. Setup reuses a ready demo and refreshes the Workbench connection settings.
 
 Continue to xref:sandbox-01.adoc[Part 1 · SW Sandbox] or xref:guardrail-01.adoc[Part 2 · Guard Rail].
