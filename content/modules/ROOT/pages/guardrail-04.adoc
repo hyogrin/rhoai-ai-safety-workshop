@@ -4,7 +4,7 @@ Measure how the standard and few-shot input prompts behave with the same Nemotro
 
 == 1. Configure the benchmark
 
-. Open `notebooks/05_guardrail_evaluation.ipynb`.
+. Open `notebooks/07_guardrail_evaluation.ipynb` and select *Python 3.12 (compulsory pizza)*. The notebook uses the same `.env` you checked in xref:guardrail-02.adoc[Module 2].
 . In *1. Configure the benchmark*, set `sample_size = 20` for a smoke test. Keep `sample_size = 200` for the workshop benchmark. Both configurations receive the same rows.
 . If the instructor configured a custom refusal, copy the exact string from Module 3 into `extra_refusals`.
 

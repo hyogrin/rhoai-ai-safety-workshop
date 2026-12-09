@@ -1,6 +1,6 @@
 = Module 5 · Review the reports
 
-Run *4. Export and compare reports* in `notebooks/05_guardrail_evaluation.ipynb`. Open the files in JupyterLab under `rhoai-ai-safety-workshop/results/guardrail/`. The configuration ID and requested sample size are in each filename.
+Run *4. Export and compare reports* in `notebooks/07_guardrail_evaluation.ipynb` after benchmarking in Module 4. Open the files in JupyterLab under `rhoai-ai-safety-workshop/results/guardrail/`. The configuration ID and requested sample size are in each filename.
 
 * The *CSV* records row IDs, labels, allow or block decisions, and request errors.
 * The *HTML report* shows the confusion matrix, precision, recall, F1, accuracy, and filter rates by category.

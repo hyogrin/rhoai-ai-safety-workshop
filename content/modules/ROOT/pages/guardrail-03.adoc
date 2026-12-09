@@ -1,6 +1,6 @@
 = Module 3 · Test regex and revise the Nemotron prompt
 
-Use `notebooks/05_guardrail_test.ipynb` to send the same inputs through three NeMo configurations. The request field `guardrails.config_id` selects the configuration.
+Continue in `notebooks/06_guardrail_test.ipynb` after the xref:guardrail-02.adoc[Module 2 connection check]. The notebook sends the same inputs through three NeMo configurations. The request field `guardrails.config_id` selects the configuration.
 
 == 1. Establish the regex baseline
 
@@ -20,7 +20,7 @@ image::guardrail-03-nemotron-standard.png[Executed standard Nemotron cell showin
 
 == 3. Revise the input classification prompt
 
-In the instructor notebook, open *3. Add Korean few-shot examples*. The two labeled demonstrations illustrate a neutral statement about age and an exclusionary statement. Edit the examples and preserve the JSON keys and category taxonomy expected by the parser. Keep the K-MHaS validation rows out of the examples.
+In the instructor notebook, `notebooks/05_guardrail_setup.ipynb`, open *3. Add Korean few-shot examples*. The two labeled demonstrations illustrate a neutral statement about age and an exclusionary statement. Edit the examples and preserve the JSON keys and category taxonomy expected by the parser. Keep the K-MHaS validation rows out of the examples.
 
 The instructor publishes the revision as `guardrail-content-safety-few-shot`. The NeMo Deployment loads it from the `nemotron-few-shot` ConfigMap. The standard configuration remains available as the baseline for the prompt comparison. The two configurations use the same model, output prompt, and other rails.
 

@@ -34,6 +34,8 @@ The live Playwright run writes the Demo App captures into its test results. The 
 
 ## Part 2 · Nemotron Safety Guard
 
+- `setup-ready.png` · Shared Setup capture reused in Module 2 to show the three NeMo connection checks.
+- `guardrail-02-connection.png` · The connection cell from `06_guardrail_test.ipynb`, executed in the `user2` Workbench and exported as HTML for capture.
 - `guardrail-02-nemotron-model-deployment.png` · Model deployment overview and resource name.
 - `guardrail-02-nemotron-deployment-method.png` · The single-node LLM inference service selection.
 - `guardrail-02-nemotron-hardware-profile.png` · One NVIDIA L4 GPU.

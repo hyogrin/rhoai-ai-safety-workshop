@@ -57,8 +57,9 @@ when configuring Showroom for a release.
 - For Guard Rail work, follow the
   [operator setup path](../content/modules/ROOT/pages/guardrail-02.adoc) and
   [`05_guardrail_setup.ipynb`](../notebooks/05_guardrail_setup.ipynb).
-  Participants run [the interactive test](../notebooks/05_guardrail_test.ipynb)
-  before [the evaluation](../notebooks/05_guardrail_evaluation.ipynb).
+  Participants verify the connection and test the policies in
+  [06_guardrail_test.ipynb](../notebooks/06_guardrail_test.ipynb), then benchmark
+  and export reports in [07_guardrail_evaluation.ipynb](../notebooks/07_guardrail_evaluation.ipynb).
   Reuse the helpers in [`src/pizza_workshop/`](../src/pizza_workshop/).
   Verify a normal response and an expected refusal before evaluating both
   Nemotron variants on the same K-MHaS sample. Keep reports in
