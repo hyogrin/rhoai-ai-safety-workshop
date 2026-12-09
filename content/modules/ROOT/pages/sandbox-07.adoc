@@ -25,19 +25,21 @@ Continue `notebooks/04_policy_update.ipynb` at *Delegate a profile read* and run
 
 == Verify delegated file access and cleanup in Web Terminal
 
-After running both file tests in the Demo App, query the read and write reports on the resident Sandbox.
+In *SW Sandbox Demo*, run *Delegate file read* and *Test write denial* and wait for *Allowed* and *Blocked*. Read both reports from the resident Sandbox you recorded in xref:sandbox-03.adoc#verify-resident[Module 3].
 
 [source,bash,role="execute"]
 ----
 oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
   jq -er '.metadata.annotations
-    | .["workshop.compulsory-pizza/grant-profile-result"],
-      .["workshop.compulsory-pizza/check-delegated-profile-write-result"]
+    | (.["workshop.compulsory-pizza/grant-profile-result"] //
+       error("Read report missing. Run Delegate file read in Module 7.")),
+      (.["workshop.compulsory-pizza/check-delegated-profile-write-result"] //
+       error("Write report missing. Run Test write denial in Module 7."))
     | fromjson | .checks[] | select(.id != "temporary_agent")
     | [.id, .outcome, .evidence] | join(" | ")'
 ----
 
-Confirm that the first task allowed the profile read and that the second task blocked the write-open attempt with `errno 13`. Copy the two `task-...` names from the `deleted` rows and replace the read and write placeholders below. Keep the `default--` prefix.
+If the command reports a missing result after both tests complete, check that `RESIDENT` matches the Sandbox name from *Sandbox status* in the current demo session. Confirm that the first task allowed the profile read and that the second task blocked the write-open attempt with `errno 13`. Copy the two `task-...` names from the `deleted` rows and replace the read and write placeholders below. Keep the `default--` prefix.
 
 [source,bash]
 ----

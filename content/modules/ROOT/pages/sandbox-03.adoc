@@ -22,7 +22,7 @@ Run `notebooks/01_setup.ipynb`. Keep the notebook checkout and its resident sand
 [#verify-resident]
 == Verify the resident Sandbox in Web Terminal
 
-Copy the Sandbox name from *Sandbox status* in the Demo App. In the terminal from Module 1, replace `web-REPLACE_ME` with that name. Keep the `default--` prefix used by the OpenShift Sandbox and workload Pod.
+Copy the Sandbox name from *Sandbox status* in the Demo App. In the terminal from Module 1, *replace `web-REPLACE_ME` with that name*. Keep the `default--` prefix used by the OpenShift Sandbox and workload Pod.
 
 [source,bash,role="execute"]
 ----

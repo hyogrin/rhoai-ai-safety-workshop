@@ -18,7 +18,7 @@ A tool call and a sandbox decision answer different questions. When the model se
 
 == Open the demo
 
-. Complete xref:setup.adoc[Setup] and open *Demo App* in its own tab. Sign in with your workshop account if prompted.
+. Complete xref:setup.adoc[Setup] and open *SW Sandbox Demo* in Showroom. Sign in with your workshop account if prompted.
 . Read *1 · Introduction* for the lab flow. Select *Start the demo* to open *2 · Host Order*.
 
 .The demo app introduction and its numbered module list

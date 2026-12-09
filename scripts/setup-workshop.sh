@@ -162,5 +162,5 @@ echo "Preparing $project/$workbench for $username."
 printf '%s\n' "$token" "$model_key" |
   oc -n "$project" exec -i "statefulset/$workbench" -c "$container" -- \
     bash -c "$runner" bash "$repository" "$revision" "$api" "$ca" "${setup_fields[@]}"
-echo "Setup complete. Open the Demo App and Workbench tabs in Showroom."
+echo "Setup complete. Open SW Sandbox Demo and Workbench in Showroom."
 printf 'Demo App: %s\n' "${fields[3]}"

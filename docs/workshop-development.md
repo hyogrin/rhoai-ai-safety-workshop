@@ -51,7 +51,7 @@ when configuring Showroom for a release.
 - Use [`.env.example`](../.env.example) for configuration names and
   placeholders. The root `.env` holds local connection settings.
   The `.workshop/` directory holds private session files and exercise evidence.
-  Keep both out of Git. Verify login through the hosted demo's own tab and
+  Keep both out of Git. Verify login in the *SW Sandbox Demo* tab in Showroom and
   keep participant kubeconfig, credentials, and run state scoped to that
   participant.
 - For Guard Rail work, follow the
