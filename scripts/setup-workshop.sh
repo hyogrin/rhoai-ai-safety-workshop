@@ -49,17 +49,12 @@ read_settings() {
     -o 'jsonpath={.data.username}{"\n"}{.data.workshopNamespace}{"\n"}{.data.openshellNamespace}{"\n"}{.data.demoURL}{"\n"}{.data.pizzaModelURL}{"\n"}{.data.pizzaModel}{"\n"}{.data.pizzaModelAuth}{"\n"}{.data.guardrailsRoute}{"\n"}{.data.guardrailsModel}{"\n"}{.data.guardrailsSafetyModel}{"\n"}{.data.pizzaMaaSSubscription}'
 }
 
-workbenches=$(oc -n "$project" get notebooks.kubeflow.org --request-timeout=15s \
-  -o 'jsonpath={range .items[*]}{.metadata.name}{"\n"}{end}')
-workbench=${WORKBENCH_NAME:-$workbenches}
-if [[ -z "${WORKBENCH_NAME:-}" && $'\n'"$workbenches"$'\n' == *$'\nmy-workbench\n'* ]]; then
-  workbench=my-workbench
-fi
-[[ "$workbench" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] ||
-  fail "Expected one assigned Workbench. If your project has several, set WORKBENCH_NAME to the one shown in Showroom."
-container=$(oc -n "$project" get notebooks.kubeflow.org "$workbench" --request-timeout=15s \
-  -o 'jsonpath={.spec.template.spec.containers[0].name}')
-[[ -n "$container" ]] || fail "The assigned Workbench has no notebook container."
+workbench=my-workbench
+container=$(oc -n "$project" get notebooks.kubeflow.org "$workbench" --ignore-not-found --request-timeout=15s \
+  -o 'jsonpath={.spec.template.spec.containers[0].name}') ||
+  fail "Could not read $project/$workbench. Open the Web Terminal with your assigned workshop account."
+[[ -n "$container" ]] ||
+  fail "The Field Source Workbench $project/$workbench is unavailable. Check your Web Terminal account and ask your instructor whether the Workbench is ready."
 oc -n "$project" rollout status "statefulset/$workbench" --timeout=120s ||
   fail "Start the assigned Workbench in OpenShift AI and rerun Setup."
 
