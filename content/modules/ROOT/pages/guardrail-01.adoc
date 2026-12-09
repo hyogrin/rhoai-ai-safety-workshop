@@ -18,7 +18,7 @@ image::nemo-guardrails-architecture.png["The TrustyAI Operator manages a NeMo Gu
 
 In this lab, first compare the regex and sensitive-data baseline with the policy backed by your assigned safety model. Then evaluate that policy on labeled Korean examples and inspect false positives and false negatives. The main chat LLM and safety model serve different roles. The main LLM generates the reply, and the safety model decides whether the input or output meets the content policy.
 
-The exercises follow the https://hyogrin.github.io/rhoai-basic-evalhub-workshop/modules/main/module-06-guardrails.html#guardrails[Guardrails Evaluation module] of the EvalHub workshop. The upstream setup, test, and evaluation notebooks are in {guardrail-repo}/tree/{guardrail-ref}/5_eval_guardrail[`5_eval_guardrail/`]. Your instructor prepares the shared services for this lab and gives you the Workbench used for the participant exercises.
+The exercises follow the https://hyogrin.github.io/rhoai-basic-evalhub-workshop/modules/main/module-06-guardrails.html#guardrails[Guardrails Evaluation module] of the EvalHub workshop. The upstream setup, test, and evaluation notebooks are in {guardrail-repo}/tree/{guardrail-ref}/5_eval_guardrail[`5_eval_guardrail/`]. Register policies on the NeMo endpoint in your own project. Your instructor can provide a shared Nemotron model endpoint to save GPU capacity.
 
 These content checks complement the process controls explored in Part 1. The guardrail inspects what passes through the model endpoint, and the sandbox controls what the agent process can access when it executes an operation.
 

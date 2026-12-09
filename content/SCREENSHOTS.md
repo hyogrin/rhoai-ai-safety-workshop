@@ -5,7 +5,6 @@ Replace the existing PNG with your screenshot of the same name in [`modules/ROOT
 ## Setup
 
 - `setup-open-web-terminal.png` · The participant's OpenShift console with Web Terminal open.
-- `setup-ready.png` · The participant's Web Terminal showing the live model and Guardrails connection checks and the Setup completion message.
 - `setup-user2-demo-deployment.png` · Operator verification of both demo Deployments, the admitted Route, and the OpenShell gateway in Web Terminal.
 - `setup-workbench.png` · JupyterLab with the workshop notebooks and the selected Python kernel.
 
@@ -34,7 +33,6 @@ The live Playwright run writes the Demo App captures into its test results. The 
 
 ## Part 2 · Nemotron Safety Guard
 
-- `setup-ready.png` · Shared Setup capture reused in Module 2 to show the three NeMo connection checks.
 - `guardrail-02-connection.png` · The connection cell from `06_guardrail_test.ipynb`, executed in the `user2` Workbench and exported as HTML for capture.
 - `guardrail-02-nemotron-model-deployment.png` · Model deployment overview and resource name.
 - `guardrail-02-nemotron-deployment-method.png` · The single-node LLM inference service selection.
@@ -43,7 +41,7 @@ The live Playwright run writes the Demo App captures into its test results. The 
 - `guardrail-02-nemotron-advanced-settings.png` · Advanced settings before adding the context argument.
 - `guardrail-03-nemotron-regex-baseline.png` · Live regex and Presidio decisions for the synthetic prompts.
 - `guardrail-03-nemotron-standard.png` · Live decisions from the standard Nemotron configuration.
-- `guardrail-03-nemotron-few-shot-prompt.png` · Instructor notebook showing the examples and the registered prompt configuration.
+- `guardrail-03-nemotron-few-shot-prompt.png` · The notebook's local preview of the two labeled Korean examples before policy registration.
 - `guardrail-03-nemotron-few-shot-comparison.png` · Live decisions for the same prompts across all three configurations.
 - `guardrail-04-nemotron-dataset.png` · The loaded K-MHaS validation sample and its class counts.
 - `guardrail-04-nemotron-evaluation-progress.png` · Completed request totals for both Nemotron policies.

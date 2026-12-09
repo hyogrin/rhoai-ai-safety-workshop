@@ -15,7 +15,8 @@ if [[ -n "${LLM_BASE_URL:-}${LLM_MODEL:-}$llm_api_key" ]]; then
   [[ -n "${LLM_BASE_URL:-}" && -n "${LLM_MODEL:-}" && -n "$llm_api_key" ]] ||
     fail "Set LLM_BASE_URL, LLM_API_KEY, and LLM_MODEL in the Web Terminal."
 fi
-explicit_settings=${LLM_BASE_URL:-}${GUARDRAILS_ROUTE:-}${GUARDRAILS_MODEL:-}${GUARDRAILS_SAFETY_MODEL:-}
+guardrails_settings=${GUARDRAILS_ROUTE:-}${GUARDRAILS_MODEL:-}${GUARDRAILS_SAFETY_MODEL:-}${GUARDRAILS_NAMESPACE:-}
+explicit_settings=${LLM_BASE_URL:-}$guardrails_settings
 
 username=$(oc whoami --request-timeout=15s)
 [[ "$username" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] ||
@@ -93,7 +94,7 @@ fields=()
 while IFS= read -r value; do
   fields+=("$value")
 done <<< "$config"
-for index in {0..8}; do
+for index in {0..6}; do
   [[ -n "${fields[$index]:-}" ]] || fail "The workshop settings are incomplete. Check with your instructor."
 done
 [[ "${fields[0]}" == "$username" ]] ||
@@ -111,12 +112,16 @@ if [[ -z "$llm_api_key" && "${fields[6]}" == token && "${fields[4]}" == https://
     fi
   fi
 fi
-setup_fields=("${fields[@]:0:9}")
+setup_fields=("${fields[@]:0:7}")
+if [[ -n "$guardrails_settings" ]]; then
+  [[ -n "${fields[7]:-}" && -n "${fields[8]:-}" ]] || fail "The NeMo Route and chat model are required for Guardrails Setup."
+  setup_fields+=("${fields[@]:7:2}" "${fields[9]:-}")
+else
+  setup_fields+=("" "" "")
+fi
 if [[ "${fields[6]}" == maas ]]; then
   [[ -n "$subscription" ]] || fail "The workshop MaaS subscription is missing."
-  setup_fields+=("${fields[9]:-}" "$subscription")
-elif [[ -n "${fields[9]:-}" ]]; then
-  setup_fields+=("${fields[9]}")
+  setup_fields+=("$subscription")
 fi
 
 api=$(oc whoami --show-server)

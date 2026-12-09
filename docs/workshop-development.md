@@ -44,12 +44,16 @@ when configuring Showroom for a release.
   [`scripts/setup-workshop.sh`](../scripts/setup-workshop.sh) in the Web Terminal.
   Export `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` together to configure a
   supplied endpoint. The backend takes these settings from its project Secret,
-  and the Workbench receives the supplied key over standard input. The
-  `GUARDRAILS_*` overrides define the NeMo connection for the Workbench.
-  It deploys the participant's demo, clones the exercises into the assigned
+  and the Workbench receives the supplied key over standard input.
+  The script deploys the participant's demo, clones the exercises into the assigned
   Workbench, and adds the workshop package to the prepared Python environment.
   [`setup-workbench.py`](../scripts/setup-workbench.py) verifies the model
   connections and saves settings using the participant's OpenShift session.
+  For Part 2, [`generate-guardrails-env.sh`](../scripts/generate-guardrails-env.sh)
+  reads model settings for the participant's `.env`. It supports a participant's
+  own classifier deployment or the instructor's shared HTTPS endpoint. Participants
+  inspect and register the policies in `05_guardrail_setup.ipynb` and then verify
+  the NeMo connection from the Workbench.
   Confirm the cluster context and namespaces before authorized live changes.
   Verify first setup and rerun from a participant account when changing this path.
 - Use [`.env.example`](../.env.example) for configuration names and

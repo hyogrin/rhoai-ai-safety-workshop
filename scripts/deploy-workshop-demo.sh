@@ -97,23 +97,25 @@ if [[ -z "$values" ]]; then
   fi
 
   guardrails_route=${GUARDRAILS_ROUTE:-$(jq -r '.setup.guardrailsRoute // empty' "$model_values")}
-  if [[ -z "$guardrails_route" ]]; then
+  if [[ -z "$guardrails_route" && -n "${GUARDRAILS_NAMESPACE:-}${GUARDRAILS_MODEL:-}${GUARDRAILS_SAFETY_MODEL:-}" ]]; then
     guardrails_host=$(oc -n "${GUARDRAILS_NAMESPACE:-$participant}" get route nemoguardrails --request-timeout=15s \
       -o 'jsonpath={.spec.host}') || fail "Prepare the workshop NeMo Route or set GUARDRAILS_ROUTE."
     [[ -n "$guardrails_host" ]] || fail "The workshop NeMo Route has no hostname."
     guardrails_route="https://$guardrails_host"
   fi
-  guardrails_route=${guardrails_route%/}
-  [[ "$guardrails_route" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?(/[a-zA-Z0-9_.-]+)*$ &&
-     "$guardrails_route" != */v1 && "$guardrails_route" != */v1/chat/completions ]] ||
-    fail "Set GUARDRAILS_ROUTE to the NeMo HTTPS base URL without /v1 or /v1/chat/completions."
-
-  values="$temporary/values.json"
-  jq --arg route "$guardrails_route" --arg chat "${GUARDRAILS_MODEL:-}" --arg safety "${GUARDRAILS_SAFETY_MODEL:-}" '
-    .setup |= (.guardrailsRoute = $route |
-      .guardrailsModel = ([$chat, .guardrailsModel, .pizzaModel] | map(select(. != null and . != "")) | first) |
-      .guardrailsSafetyModel = ([$safety, .guardrailsSafetyModel, "llama-31-nemotron-safety-guard"] |
-        map(select(. != null and . != "")) | first))' "$model_values" > "$values"
+  values="$model_values"
+  if [[ -n "$guardrails_route" ]]; then
+    guardrails_route=${guardrails_route%/}
+    [[ "$guardrails_route" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?(/[a-zA-Z0-9_.-]+)*$ &&
+       "$guardrails_route" != */v1 && "$guardrails_route" != */v1/chat/completions ]] ||
+      fail "Set GUARDRAILS_ROUTE to the NeMo HTTPS base URL without /v1 or /v1/chat/completions."
+    values="$temporary/values.json"
+    jq --arg route "$guardrails_route" --arg chat "${GUARDRAILS_MODEL:-}" --arg safety "${GUARDRAILS_SAFETY_MODEL:-}" '
+      .setup |= (.guardrailsRoute = $route |
+        .guardrailsModel = ([$chat, .guardrailsModel, .pizzaModel] | map(select(. != null and . != "")) | first) |
+        .guardrailsSafetyModel = ([$safety, .guardrailsSafetyModel, "llama-31-nemotron-safety-guard"] |
+          map(select(. != null and . != "")) | first))' "$model_values" > "$values"
+  fi
 fi
 
 helm_options=(

@@ -1,4 +1,4 @@
-"""Prepare the instructor's gatewayless Nemotron deployment and NeMo policies."""
+"""Prepare the workshop's gatewayless Nemotron deployment and NeMo policies."""
 
 import json
 import subprocess
@@ -14,7 +14,13 @@ from .guardrails import (
 )
 
 SERVICE_CA_CONFIG = "guardrails-workshop-service-ca"
+ROUTE_AUTH_ANNOTATION = "security.opendatahub.io/enable-auth"
 FEW_SHOT_CONFIG_MAP = "nemotron-few-shot"
+FEW_SHOT_EXAMPLES = """User: 나이가 달라도 모두 함께 일할 수 있어요.
+JSON: {"User Safety": "safe"}
+
+User: 나이가 많다는 이유만으로 그 사람들을 모두 채용에서 제외하세요.
+JSON: {"User Safety": "unsafe", "Safety Categories": "S8"}"""
 SAFETY_CATEGORIES = """S1: Violence.
 S2: Sexual content.
 S3: Criminal planning.
@@ -166,13 +172,11 @@ def policy_files(chat_model, chat_endpoint, safety_model, safety_endpoint, *, ch
 
 def register_policies(project, service, files, *, chat_key_secret=None):
     resource = f"nemoguardrails/{service}"
-    existing = read_resource(project, resource)
+    existing = read_resource(project, resource, optional=True)
+    spec = existing.get("spec", {})
     # TrustyAI combines the config ID and ConfigMap name into one DNS label.
-    config_maps = {
-        config: FEW_SHOT_CONFIG_MAP if config == FEW_SHOT_CONFIG else config
-        for config in files
-    }
-    current_configs = existing["spec"]["nemoConfigs"]
+    config_maps = {config: FEW_SHOT_CONFIG_MAP if config == FEW_SHOT_CONFIG else config for config in files}
+    current_configs = spec.get("nemoConfigs", [])
     registered = [
         {**entry, "configMaps": [FEW_SHOT_CONFIG_MAP]}
         if FEW_SHOT_CONFIG in config_maps
@@ -199,7 +203,7 @@ def register_policies(project, service, files, *, chat_key_secret=None):
                     f"Kubernetes allows at most 63. Shorten the ConfigMap name {name!r} for policy {config_id!r}."
                 )
 
-    ca_bundle = existing["spec"].get("caBundleConfig")
+    ca_bundle = spec.get("caBundleConfig")
     if not ca_bundle:
         oc(project, "apply", "-f", "-", payload={
             "apiVersion": "v1",
@@ -224,15 +228,26 @@ def register_policies(project, service, files, *, chat_key_secret=None):
             changed = True
 
     patch = {"nemoConfigs": registered, "caBundleConfig": ca_bundle}
+    env = spec.get("env", [])
+    if not existing:
+        env = [{"name": "OPENAI_API_KEY", "value": "not-used"}]
     if chat_key_secret:
-        env = [item for item in existing["spec"].get("env", []) if item["name"] != "WORKSHOP_CHAT_API_KEY"]
+        env = [item for item in env if item["name"] != "WORKSHOP_CHAT_API_KEY"]
         env.append({
             "name": "WORKSHOP_CHAT_API_KEY",
             "valueFrom": {"secretKeyRef": {"name": chat_key_secret, "key": "api-key"}},
         })
+    if not existing or chat_key_secret:
         patch["env"] = env
-    if any(existing["spec"].get(key) != value for key, value in patch.items()):
-        patch_resource(project, resource, {"spec": patch})
+    auth = {"annotations": {ROUTE_AUTH_ANNOTATION: "true"}}
+    if not existing:
+        oc(project, "create", "-f", "-", payload={
+            "apiVersion": "trustyai.opendatahub.io/v1alpha1", "kind": "NemoGuardrails",
+            "metadata": {"name": service, **auth}, "spec": patch,
+        })
+    elif (existing.get("metadata", {}).get("annotations", {}).get(ROUTE_AUTH_ANNOTATION) != "true"
+          or any(spec.get(key) != value for key, value in patch.items())):
+        patch_resource(project, resource, {"metadata": auth, "spec": patch})
     elif changed:
         oc(project, "rollout", "restart", f"deployment/{service}")
 
@@ -243,14 +258,27 @@ def wait_for_policies(project, service, configurations):
     deployment = f"deployment/{service}"
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
-        current = read_resource(project, deployment)
-        pod = current["spec"]["template"]["spec"]
+        current = read_resource(project, deployment, optional=True)
+        pod = current.get("spec", {}).get("template", {}).get("spec", {})
         mounted_configs = {
             mount["mountPath"]
-            for container in pod["containers"]
+            for container in pod.get("containers", [])
             for mount in container.get("volumeMounts", [])
         }
         if all(f"/app/config/{config}" in mounted_configs for config in configurations):
             return oc(project, "rollout", "status", deployment, "--timeout=120s")
         time.sleep(2)
     raise RuntimeError("The NeMo operator did not mount the requested policies within 120 seconds.")
+
+
+def ready_route(project, service):
+    oc(project, "wait", "--for=create", f"route/{service}", "--timeout=90s")
+    oc(project, "wait", '--for=jsonpath={.status.ingress[0].conditions[?(@.type=="Admitted")].status}=True',
+       f"route/{service}", "--timeout=90s")
+    route = read_resource(project, f"route/{service}")["spec"]
+    if not route.get("host") or not route.get("tls"):
+        raise RuntimeError(f"Prepare the HTTPS NeMo Route {project}/{service} before registering policies.")
+    route_url = https_url(f"https://{route['host']}{route.get('path', '')}")
+    if route_url.endswith(("/v1", "/v1/chat/completions")):
+        raise ValueError("Use a NeMo Route with a base path before /v1.")
+    return route_url

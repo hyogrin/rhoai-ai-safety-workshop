@@ -23,9 +23,11 @@ data:
   pizzaModelURL: {{ required "setup.pizzaModelURL is required" $setup.pizzaModelURL | quote }}
   pizzaModel: {{ required "setup.pizzaModel is required" $setup.pizzaModel | quote }}
   pizzaModelAuth: {{ $auth | quote }}
-  guardrailsRoute: {{ required "setup.guardrailsRoute is required" $setup.guardrailsRoute | quote }}
+  {{- if $setup.guardrailsRoute }}
+  guardrailsRoute: {{ $setup.guardrailsRoute | quote }}
   guardrailsModel: {{ required "setup.guardrailsModel is required" $setup.guardrailsModel | quote }}
   guardrailsSafetyModel: {{ default "llama-31-nemotron-safety-guard" $setup.guardrailsSafetyModel | quote }}
+  {{- end }}
   {{- if eq $auth "maas" }}
   pizzaMaaSSubscription: {{ required "modelMaaSSubscription is required for MaaS setup" $.Values.modelMaaSSubscription | quote }}
   {{- end }}

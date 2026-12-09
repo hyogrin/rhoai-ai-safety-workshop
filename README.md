@@ -230,7 +230,7 @@ The mock checkout APIs use named card references such as `DEMO-CARD-001`. After 
 
 ## Run the Guard Rail evaluation
 
-Follow the [Part 2 setup guide](content/modules/ROOT/pages/guardrail-02.adoc) to check the Workbench `.env` and NeMo connection. Instructors prepare the shared NeMo policies with [05_guardrail_setup.ipynb](notebooks/05_guardrail_setup.ipynb). Participants verify the connection and test policies in [06_guardrail_test.ipynb](notebooks/06_guardrail_test.ipynb), then benchmark and export reports in [07_guardrail_evaluation.ipynb](notebooks/07_guardrail_evaluation.ipynb). Reports are written to `results/guardrail/`.
+Follow the [Part 2 setup guide](content/modules/ROOT/pages/guardrail-02.adoc) to prepare the models and generate the Workbench `.env` settings. Inspect and register the policies in [05_guardrail_setup.ipynb](notebooks/05_guardrail_setup.ipynb). Verify the connection and test policies in [06_guardrail_test.ipynb](notebooks/06_guardrail_test.ipynb), then benchmark and export reports in [07_guardrail_evaluation.ipynb](notebooks/07_guardrail_evaluation.ipynb). Reports are written to `results/guardrail/`.
 
 ## Agent modules
 

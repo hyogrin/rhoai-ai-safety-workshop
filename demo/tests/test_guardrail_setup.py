@@ -3,7 +3,7 @@ import json
 import pytest
 
 from pizza_workshop import guardrail_setup
-from pizza_workshop.guardrails import FEW_SHOT_CONFIG, NEMOTRON_CONFIG, chat_message
+from pizza_workshop.guardrails import BASELINE_CONFIG, FEW_SHOT_CONFIG, NEMOTRON_CONFIG, chat_message
 
 
 @pytest.mark.parametrize("content", [
@@ -53,10 +53,12 @@ def test_few_shot_registration_uses_a_valid_volume_name(monkeypatch, existing_fe
 
     def read_resource(project, name, *, optional=False):
         assert project == "user2"
+        if name == "nemoguardrails/nemoguardrails":
+            return resource
         if optional:
             assert name == "configmap/nemotron-few-shot"
             return {}
-        return resource
+        pytest.fail(f"Unexpected resource lookup: {name}")
 
     def apply(project, *args, **kwargs):
         assert project == "user2"
@@ -83,7 +85,7 @@ def test_few_shot_registration_uses_a_valid_volume_name(monkeypatch, existing_fe
 
 def test_overlong_trustyai_volume_name_fails_before_kubernetes_writes(monkeypatch):
     monkeypatch.setattr(guardrail_setup, "FEW_SHOT_CONFIG_MAP", FEW_SHOT_CONFIG)
-    monkeypatch.setattr(guardrail_setup, "read_resource", lambda *_args: {"spec": {"nemoConfigs": []}})
+    monkeypatch.setattr(guardrail_setup, "read_resource", lambda *_args, **_opts: {"spec": {"nemoConfigs": []}})
 
     def unexpected_write(*_args, **_kwargs):
         pytest.fail("Volume name validation must run before applying or updating resources.")
@@ -93,3 +95,40 @@ def test_overlong_trustyai_volume_name_fails_before_kubernetes_writes(monkeypatc
 
     with pytest.raises(ValueError, match="Kubernetes allows at most 63"):
         guardrail_setup.register_policies("user2", "nemoguardrails", {FEW_SHOT_CONFIG: {"config.yaml": "{}"}})
+
+
+def test_register_policies_creates_an_authenticated_endpoint_in_the_participant_project(monkeypatch):
+    def absent(project, resource, *, optional):
+        assert project == "user2" and optional
+        return {}
+
+    applied = []
+
+    def write(project, *args, payload):
+        assert project == "user2"
+        applied.append((args[0], payload))
+
+    monkeypatch.setattr(guardrail_setup, "read_resource", absent)
+    monkeypatch.setattr(guardrail_setup, "oc", write)
+
+    files = {BASELINE_CONFIG: {"config.yaml": "{}"}}
+    assert guardrail_setup.register_policies("user2", "nemoguardrails", files) == (BASELINE_CONFIG,)
+    assert [payload["kind"] for _, payload in applied] == ["ConfigMap", "ConfigMap", "NemoGuardrails"]
+    action, resource = applied[-1]
+    assert action == "create"
+    assert resource["metadata"] == {
+        "name": "nemoguardrails", "annotations": {guardrail_setup.ROUTE_AUTH_ANNOTATION: "true"},
+    }
+    assert resource["spec"]["caBundleConfig"]["configMapNamespace"] == "user2"
+    assert resource["spec"]["nemoConfigs"] == [{"name": BASELINE_CONFIG, "configMaps": [BASELINE_CONFIG]}]
+
+
+def test_wait_for_policies_handles_a_deployment_that_is_still_being_created(monkeypatch):
+    responses = iter(({}, {"spec": {"template": {"spec": {"containers": [{
+        "volumeMounts": [{"mountPath": f"/app/config/{BASELINE_CONFIG}"}],
+    }]}}}}))
+    monkeypatch.setattr(guardrail_setup, "read_resource", lambda *args, **kwargs: next(responses))
+    monkeypatch.setattr(guardrail_setup.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(guardrail_setup, "oc", lambda *_args: "deployment rolled out")
+
+    assert guardrail_setup.wait_for_policies("user2", "nemoguardrails", (BASELINE_CONFIG,)) == "deployment rolled out"

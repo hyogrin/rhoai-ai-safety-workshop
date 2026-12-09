@@ -25,42 +25,55 @@ ARGS = (
 )
 
 
-def test_probe_leaves_room_for_model_reasoning(monkeypatch):
+@pytest.mark.parametrize("guardrails_enabled", [True, False])
+def test_probe_leaves_room_for_model_reasoning(monkeypatch, guardrails_enabled):
     probe = run_path(str(SETUP))["probe_connections"]
+    requests = []
 
     class ModelEndpoint:
         def open(self, request, *, timeout):
             if isinstance(request, str):
                 raise HTTPError(request, 401, "Unauthorized", None, None)
             payload = json.loads(request.data)
+            requests.append((request.full_url, payload.get("guardrails", {}).get("config_id")))
             assert payload["temperature"] == 0
             # The workshop model used 21 completion tokens for this short reply.
             content = "hello." if payload["max_tokens"] >= 21 else None
             return BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
 
     monkeypatch.setitem(probe.__globals__, "build_opener", lambda *_: ModelEndpoint())
-    probe(ARGS[5], ARGS[6], ARGS[7], "pizza-key", ARGS[9], ARGS[10], "session")
+    route, model = ARGS[9:] if guardrails_enabled else ("", "")
+    probe(ARGS[5], ARGS[6], ARGS[7], "pizza-key", route, model, "session")
+    assert requests[0] == (ARGS[6], None)
+    assert len(requests) == (4 if guardrails_enabled else 1)
 
 
 @pytest.mark.parametrize("reachable", [True, False])
 @pytest.mark.parametrize("model_auth", ["token", "maas"])
-@pytest.mark.parametrize("safety_args, safety_model", [
-    ((), "llama-31-nemotron-safety-guard"),
-    (("nemotron-workshop-id",), "nemotron-workshop-id"),
+@pytest.mark.parametrize("guardrails_enabled, safety_args, safety_model", [
+    (True, (), "llama-31-nemotron-safety-guard"),
+    (True, ("nemotron-workshop-id",), "nemotron-workshop-id"),
+    (False, (), "previous-safety-model"),
 ])
 def test_setup_applies_settings_only_after_connection_checks(
-    tmp_path, monkeypatch, reachable, model_auth, safety_args, safety_model,
+    tmp_path, monkeypatch, reachable, model_auth, guardrails_enabled, safety_args, safety_model,
 ):
     monkeypatch.chdir(tmp_path)
     model_key = "" if model_auth == "maas" else "participant-model-key"
     monkeypatch.setattr("sys.stdin", StringIO(f"participant-session\n{model_key}\n"))
     env_file = Path(".env")
-    env_file.write_text("CUSTOM_SETTING=keep\nPIZZA_MODEL_SERVICE=previous-service\n")
+    existing_env = (
+        "CUSTOM_SETTING=keep\nPIZZA_MODEL_SERVICE=previous-service\n"
+        "GUARDRAILS_ROUTE=https://previous-guardrails.example.invalid\n"
+        "GUARDRAILS_MODEL=previous-chat-model\nGUARDRAILS_SAFETY_MODEL=previous-safety-model\n"
+    )
+    env_file.write_text(existing_env)
     kubeconfig = Path(".workshop/workbench-kubeconfig")
     kubeconfig.parent.mkdir()
     kubeconfig.write_text("existing login")
     configure = run_path(str(SETUP))["configure"]
-    args = (*ARGS[:8], model_auth, *ARGS[9:])
+    route, model = ARGS[9:] if guardrails_enabled else ("", "")
+    args = (*ARGS[:8], model_auth, route, model)
     subscription = "workshop-subscription" if model_auth == "maas" else ""
     optional_args = (safety_args[0] if safety_args else "", subscription) if subscription else safety_args
 
@@ -82,7 +95,7 @@ def test_setup_applies_settings_only_after_connection_checks(
         assert kubeconfig.read_text() == "existing login"
         assert args == (
             ARGS[5], ARGS[6], ARGS[7], "participant-model-key",
-            ARGS[9], ARGS[10], "participant-session",
+            route, model, "participant-session",
         )
         if not reachable:
             raise RuntimeError("Route unavailable")
@@ -100,7 +113,7 @@ def test_setup_applies_settings_only_after_connection_checks(
     if not reachable:
         with pytest.raises(RuntimeError, match="Route unavailable"):
             configure(*args, *optional_args)
-        assert env_file.read_text() == "CUSTOM_SETTING=keep\nPIZZA_MODEL_SERVICE=previous-service\n"
+        assert env_file.read_text() == existing_env
         assert kubeconfig.read_text() == "existing login"
         return
 
@@ -110,6 +123,8 @@ def test_setup_applies_settings_only_after_connection_checks(
     assert env["PIZZA_MODEL_SERVICE"] == ""
     assert env["PIZZA_MODEL_TOKEN"] == model_key
     assert env["PIZZA_MAAS_SUBSCRIPTION"] == subscription
+    assert env["GUARDRAILS_ROUTE"] == (route or "https://previous-guardrails.example.invalid")
+    assert env["GUARDRAILS_MODEL"] == (model or "previous-chat-model")
     assert env["GUARDRAILS_SAFETY_MODEL"] == safety_model
     assert env["KUBECONFIG"] == str(kubeconfig.resolve())
     assert "participant-session" not in env_file.read_text()
