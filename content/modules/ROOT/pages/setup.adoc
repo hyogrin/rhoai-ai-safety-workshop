@@ -9,6 +9,8 @@ The Web Terminal runs in the OpenShift console. JupyterLab and its terminal run 
 
 == Run Setup
 
+The *Demo App* link may already appear in Showroom. Run Setup in the Web Terminal first because Setup creates the Route that the link opens.
+
 ifdef::openshift_cluster_console_url[]
 . Open the {openshift_cluster_console_url}[OpenShift console,window=_blank] with your workshop account.
 endif::[]
@@ -40,7 +42,7 @@ image::setup-user2-demo-deployment.png["Web Terminal showing both demo Deploymen
 .A successful Setup in the OpenShift Web Terminal
 image::setup-ready.png["Web Terminal showing the pizza model and three Guardrails connection checks followed by Setup complete",link=self]
 
-* Open the *Demo App* tab or the URL printed by Setup. Sign in with your workshop account if prompted and check the username beside the language selector. Choose *English* to follow the labels in the guide.
+* Select *Demo App* in Showroom to open your demo in a new browser tab, or open the URL printed by Setup. Sign in with your workshop account if prompted and check the username beside the language selector. Choose *English* to follow the labels in the guide.
 * Open *Workbench* and navigate to `rhoai-ai-safety-workshop/notebooks/`. Select *Python 3.12 (compulsory pizza)* when you open a notebook. Refresh JupyterLab if it was already open during Setup.
 
 .The workshop notebooks and selected Python kernel in JupyterLab
