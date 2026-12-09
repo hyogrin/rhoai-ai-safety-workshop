@@ -14,6 +14,7 @@ from dotenv import dotenv_values
 from pizza_workshop import maas_key
 from pizza_workshop.guardrails import (
     BASELINE_CONFIG,
+    CHAT_MAX_TOKENS,
     FEW_SHOT_CONFIG,
     NEMOTRON_CONFIG,
     SAFETY_MODEL,
@@ -41,7 +42,12 @@ def probe_connections(demo_url, pizza_url, pizza_model, model_key, guardrails_ro
         for config in (BASELINE_CONFIG, NEMOTRON_CONFIG, FEW_SHOT_CONFIG)
     )
     for url, model, key, config in requests:
-        payload = {"model": model, "messages": [{"role": "user", "content": "Reply with hello."}], "max_tokens": 16}
+        payload = {
+            "model": model,
+            "messages": [{"role": "user", "content": "Reply with hello."}],
+            "max_tokens": CHAT_MAX_TOKENS,
+            "temperature": 0,
+        }
         if config:
             payload["guardrails"] = {"config_id": config}
         headers = {"Content-Type": "application/json"}

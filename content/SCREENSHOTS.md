@@ -4,8 +4,8 @@ Replace the existing PNG with your screenshot of the same name in [`modules/ROOT
 
 ## Setup
 
-- `setup-open-web-terminal.png` · OpenShift Console masthead with the Web Terminal icon.
-- `setup-ready.png` · Terminal output after Setup completes.
+- `setup-open-web-terminal.png` · The participant's OpenShift console with Web Terminal open.
+- `setup-ready.png` · The participant's Web Terminal showing the live model and Guardrails connection checks and the Setup completion message.
 - `setup-user2-demo-deployment.png` · Operator verification of both demo Deployments, the admitted Route, and the OpenShell gateway in Web Terminal.
 - `setup-workbench.png` · JupyterLab with the workshop notebooks and the selected Python kernel.
 

@@ -1,9 +1,10 @@
 import json
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from runpy import run_path
 from stat import S_IMODE
 from subprocess import CompletedProcess
+from urllib.error import HTTPError
 
 import pytest
 from dotenv import dotenv_values
@@ -22,6 +23,23 @@ ARGS = (
     "https://guardrails.example.invalid",
     "guardrails-model",
 )
+
+
+def test_probe_leaves_room_for_model_reasoning(monkeypatch):
+    probe = run_path(str(SETUP))["probe_connections"]
+
+    class ModelEndpoint:
+        def open(self, request, *, timeout):
+            if isinstance(request, str):
+                raise HTTPError(request, 401, "Unauthorized", None, None)
+            payload = json.loads(request.data)
+            assert payload["temperature"] == 0
+            # The workshop model used 21 completion tokens for this short reply.
+            content = "hello." if payload["max_tokens"] >= 21 else None
+            return BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
+
+    monkeypatch.setitem(probe.__globals__, "build_opener", lambda *_: ModelEndpoint())
+    probe(ARGS[5], ARGS[6], ARGS[7], "pizza-key", ARGS[9], ARGS[10], "session")
 
 
 @pytest.mark.parametrize("reachable", [True, False])

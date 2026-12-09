@@ -17,8 +17,8 @@ ifndef::openshift_cluster_console_url[]
 endif::[]
 . Click the *>_* icon in the masthead and select *Start* if prompted. The terminal can open in the `openshift-terminal` project.
 +
-.The Web Terminal icon in the OpenShift console
-image::setup-open-web-terminal.png["OpenShift console masthead with the Web Terminal icon visible"]
+.The Web Terminal open in the participant's OpenShift console
+image::setup-open-web-terminal.png["OpenShift console with the Web Terminal button in the masthead and a terminal prompt below",link=self]
 . Paste the command below. Setup uses your OpenShift session to obtain a key for the workshop MaaS endpoint. If your workshop uses a separate token-based endpoint, enter the key at the hidden prompt.
 +
 [source,bash,role="execute",subs="attributes+"]
@@ -38,7 +38,7 @@ Wait for *Setup complete*. Setup verifies the Deployments and Route in your proj
 image::setup-user2-demo-deployment.png["Web Terminal showing both demo Deployments ready, the admitted HTTPS Route, and the OpenShell gateway running",link=self]
 
 .A successful Setup in the OpenShift Web Terminal
-image::setup-ready.png["Web Terminal showing the connection checks and the Setup complete message"]
+image::setup-ready.png["Web Terminal showing the pizza model and three Guardrails connection checks followed by Setup complete",link=self]
 
 * Open the *Demo App* tab or the URL printed by Setup. Sign in with your workshop account if prompted and check the username beside the language selector. Choose *English* to follow the labels in the guide.
 * Open *Workbench* and navigate to `rhoai-ai-safety-workshop/notebooks/`. Select *Python 3.12 (compulsory pizza)* when you open a notebook. Refresh JupyterLab if it was already open during Setup.
