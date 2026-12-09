@@ -26,14 +26,16 @@ Open `notebooks/04_policy_update.ipynb` and run through *Test the travel connect
 [#verify-temporary-cleanup]
 == Verify delegated checkout and cleanup in Web Terminal
 
-After running both tests in the Demo App, query the two reports on the resident Sandbox from xref:sandbox-03.adoc#verify-resident[Module 3].
+Complete *Delegate checkout* and *Test travel denial* in *SW Sandbox Demo*. Query both reports on the resident Sandbox you recorded in xref:sandbox-03.adoc#verify-resident[Module 3].
 
 [source,bash,role="execute"]
 ----
 oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
   jq -er '.metadata.annotations
-    | .["workshop.compulsory-pizza/update-network-result"],
-      .["workshop.compulsory-pizza/check-delegated-travel-result"]
+    | (.["workshop.compulsory-pizza/update-network-result"] //
+       error("Checkout report missing. Run Delegate checkout in Module 6.")),
+      (.["workshop.compulsory-pizza/check-delegated-travel-result"] //
+       error("Travel report missing. Run Test travel denial in Module 6."))
     | fromjson | .checks[] | select(.id != "temporary_agent")
     | [.id, .outcome, .receipt, .evidence] | map(select(. != null)) | join(" | ")'
 ----
