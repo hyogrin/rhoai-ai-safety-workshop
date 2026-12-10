@@ -33,6 +33,7 @@ The live Playwright run writes the Demo App captures into its test results. The 
 
 ## Part 2 · Nemotron Safety Guard
 
+- `guardrail-02-policy-registration.png` · The registration and rollout cells from `05_guardrail_setup.ipynb`, executed after signing in from the `user2` Workbench and exported as HTML for capture.
 - `guardrail-02-connection.png` · The connection cell from `06_guardrail_test.ipynb`, executed in the `user2` Workbench and exported as HTML for capture.
 - `guardrail-02-nemotron-model-deployment.png` · Model deployment overview and resource name.
 - `guardrail-02-nemotron-deployment-method.png` · The single-node LLM inference service selection.

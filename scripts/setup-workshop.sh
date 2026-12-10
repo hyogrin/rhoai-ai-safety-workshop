@@ -112,7 +112,7 @@ if [[ -z "$llm_api_key" && "${fields[6]}" == token && "${fields[4]}" == https://
     fi
   fi
 fi
-setup_fields=("${fields[@]:0:7}")
+setup_fields=("${fields[@]:1:6}")
 if [[ -n "$guardrails_settings" ]]; then
   [[ -n "${fields[7]:-}" && -n "${fields[8]:-}" ]] || fail "The NeMo Route and chat model are required for Guardrails Setup."
   setup_fields+=("${fields[@]:7:2}" "${fields[9]:-}")
@@ -125,10 +125,9 @@ if [[ "${fields[6]}" == maas ]]; then
 fi
 
 api=$(oc whoami --show-server)
-ca=$(oc config view --raw --minify --flatten -o 'jsonpath={.clusters[0].cluster.certificate-authority-data}')
-unset token model_key
-token=$(oc whoami -t --request-timeout=15s)
-[[ -n "$token" ]] || fail "Reopen the Web Terminal with your workshop account to refresh your session."
+oc -n "${fields[2]}" get service/openshell secret/openshell-client-tls --request-timeout=15s -o name >/dev/null
+oc -n "${fields[1]}" get service compulsory-pizza-menu compulsory-pizza-checkout compulsory-pizza-travel \
+  --request-timeout=15s -o name >/dev/null
 
 model_key=
 case "${fields[6]}" in
@@ -181,8 +180,8 @@ WORKBENCH
 )
 
 echo "Preparing $project/$workbench for $username."
-printf '%s\n' "$token" "$model_key" |
+printf '%s\n' "$model_key" |
   oc -n "$project" exec -i "statefulset/$workbench" -c "$container" -- \
-    bash -c "$runner" bash "$repository" "$revision" "$api" "$ca" "${setup_fields[@]}"
+    bash -c "$runner" bash "$repository" "$revision" "$api" "${setup_fields[@]}"
 echo "Setup complete. Open SW Sandbox Demo and Workbench in Showroom."
 printf 'Demo App: %s\n' "${fields[3]}"

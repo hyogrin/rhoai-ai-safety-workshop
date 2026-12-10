@@ -9,11 +9,11 @@ from urllib.error import HTTPError
 import pytest
 from dotenv import dotenv_values
 
+from pizza_workshop import guardrails
+
 SETUP = Path(__file__).resolve().parents[2] / "scripts" / "setup-workbench.py"
 ARGS = (
     "https://api.example.invalid:6443",
-    "test-ca",
-    "user1",
     "user1",
     "pizza-shell-user1",
     "https://pizza.example.invalid",
@@ -25,8 +25,8 @@ ARGS = (
 )
 
 
-@pytest.mark.parametrize("guardrails_enabled", [True, False])
-def test_probe_leaves_room_for_model_reasoning(monkeypatch, guardrails_enabled):
+@pytest.mark.parametrize("model_auth, model_key", [("token", "pizza-key"), ("none", ""), ("maas", "")])
+def test_probe_leaves_room_for_model_reasoning(monkeypatch, model_auth, model_key):
     probe = run_path(str(SETUP))["probe_connections"]
     requests = []
 
@@ -35,17 +35,16 @@ def test_probe_leaves_room_for_model_reasoning(monkeypatch, guardrails_enabled):
             if isinstance(request, str):
                 raise HTTPError(request, 401, "Unauthorized", None, None)
             payload = json.loads(request.data)
-            requests.append((request.full_url, payload.get("guardrails", {}).get("config_id")))
+            requests.append(request.full_url)
+            assert request.get_header("Authorization") == (f"Bearer {model_key}" if model_key else None)
             assert payload["temperature"] == 0
             # The workshop model used 21 completion tokens for this short reply.
             content = "hello." if payload["max_tokens"] >= 21 else None
             return BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
 
     monkeypatch.setitem(probe.__globals__, "build_opener", lambda *_: ModelEndpoint())
-    route, model = ARGS[9:] if guardrails_enabled else ("", "")
-    probe(ARGS[5], ARGS[6], ARGS[7], "pizza-key", route, model, "session")
-    assert requests[0] == (ARGS[6], None)
-    assert len(requests) == (4 if guardrails_enabled else 1)
+    probe(*ARGS[3:6], model_key, model_auth)
+    assert requests == ([] if model_auth == "maas" else [ARGS[4]])
 
 
 @pytest.mark.parametrize("reachable", [True, False])
@@ -60,56 +59,43 @@ def test_setup_applies_settings_only_after_connection_checks(
 ):
     monkeypatch.chdir(tmp_path)
     model_key = "" if model_auth == "maas" else "participant-model-key"
-    monkeypatch.setattr("sys.stdin", StringIO(f"participant-session\n{model_key}\n"))
+    monkeypatch.setattr("sys.stdin", StringIO(f"{model_key}\n"))
     env_file = Path(".env")
     existing_env = (
         "CUSTOM_SETTING=keep\nPIZZA_MODEL_SERVICE=previous-service\n"
         "GUARDRAILS_ROUTE=https://previous-guardrails.example.invalid\n"
         "GUARDRAILS_MODEL=previous-chat-model\nGUARDRAILS_SAFETY_MODEL=previous-safety-model\n"
+        "KUBECONFIG=.workshop/workbench-kubeconfig\n"
     )
     env_file.write_text(existing_env)
     kubeconfig = Path(".workshop/workbench-kubeconfig")
     kubeconfig.parent.mkdir()
     kubeconfig.write_text("existing login")
     configure = run_path(str(SETUP))["configure"]
-    route, model = ARGS[9:] if guardrails_enabled else ("", "")
-    args = (*ARGS[:8], model_auth, route, model)
+    route, model = ARGS[7:] if guardrails_enabled else ("", "")
+    args = (*ARGS[:6], model_auth, route, model)
     subscription = "workshop-subscription" if model_auth == "maas" else ""
     optional_args = (safety_args[0] if safety_args else "", subscription) if subscription else safety_args
 
+    monkeypatch.setenv("KUBECONFIG", str(tmp_path / "active-cli-config"))
+
     def command(args, *, env, **options):
-        requested_kubeconfig = json.loads(Path(env["KUBECONFIG"]).read_text())
-        assert requested_kubeconfig["clusters"][0]["cluster"]["certificate-authority-data"] == "test-ca"
-        assert requested_kubeconfig["users"][0]["user"]["token"] == "participant-session"
-        assert "participant-session" not in args
+        assert env["KUBECONFIG"] == str(tmp_path / "active-cli-config")
+        assert env["WORKSHOP_CLUSTER_API"] == ARGS[0]
         assert env["WORKSHOP_NAMESPACE"] == "user1"
         assert env["OPEN_SHELL_NAMESPACE"] == "pizza-shell-user1"
-        if args[0] == "oc":
-            assert args[1] == "whoami"
-            return CompletedProcess(args, 0, stdout="user1\n")
-        assert args == ["bash", "scripts/init_env.sh", "--configure-only"]
+        assert args == ["bash", "scripts/init_env.sh", "--prepare-workbench"]
         Path(env["WORKSHOP_ENV_FILE"]).write_text("WORKSHOP_NAMESPACE=user1\n")
         return CompletedProcess(args, 0)
 
     def probe(*args):
         assert kubeconfig.read_text() == "existing login"
-        assert args == (
-            ARGS[5], ARGS[6], ARGS[7], "participant-model-key",
-            route, model, "participant-session",
-        )
+        assert args == (*ARGS[3:6], model_key, model_auth)
         if not reachable:
             raise RuntimeError("Route unavailable")
 
-    def issue_key(url, name, *, env):
-        assert name == subscription
-        assert url == ARGS[6]
-        assert Path(env["KUBECONFIG"]).parent != kubeconfig.parent
-        assert json.loads(Path(env["KUBECONFIG"]).read_text())["users"][0]["user"]["token"] == "participant-session"
-        return "participant-model-key"
-
     monkeypatch.setattr("subprocess.run", command)
     monkeypatch.setitem(configure.__globals__, "probe_connections", probe)
-    monkeypatch.setitem(configure.__globals__, "maas_key", issue_key)
     if not reachable:
         with pytest.raises(RuntimeError, match="Route unavailable"):
             configure(*args, *optional_args)
@@ -126,6 +112,33 @@ def test_setup_applies_settings_only_after_connection_checks(
     assert env["GUARDRAILS_ROUTE"] == (route or "https://previous-guardrails.example.invalid")
     assert env["GUARDRAILS_MODEL"] == (model or "previous-chat-model")
     assert env["GUARDRAILS_SAFETY_MODEL"] == safety_model
-    assert env["KUBECONFIG"] == str(kubeconfig.resolve())
-    assert "participant-session" not in env_file.read_text()
-    assert S_IMODE(env_file.stat().st_mode) == S_IMODE(kubeconfig.stat().st_mode) == 0o600
+    assert "KUBECONFIG" not in env
+    assert kubeconfig.read_text() == "existing login"
+    assert list(kubeconfig.parent.iterdir()) == [kubeconfig]
+    assert S_IMODE(env_file.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize("username", ["user1", "system:serviceaccount:user1:my-workbench", None])
+def test_guardrails_checks_the_active_user_before_reading_a_token(tmp_path, monkeypatch, username):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "GUARDRAILS_ROUTE=https://guardrails.example.invalid\nGUARDRAILS_MODEL=chat\n"
+        "KUBECONFIG=.workshop/workbench-kubeconfig\n"
+    )
+    commands = []
+
+    def oc(*command, timeout):
+        commands.append(command)
+        assert timeout == 15
+        if username is None:
+            raise RuntimeError("Unauthorized")
+        return "user-token" if "-t" in command else username
+
+    monkeypatch.setattr(guardrails, "run", oc)
+    if username == "user1":
+        assert guardrails.load_connection(env_file).token == "user-token"
+        assert commands == [("oc", "whoami", "--request-timeout=10s"), ("oc", "whoami", "-t", "--request-timeout=10s")]
+    else:
+        with pytest.raises(ValueError, match="Sign in to OpenShift from the Workbench Terminal"):
+            guardrails.load_connection(env_file)
+        assert commands == [("oc", "whoami", "--request-timeout=10s")]

@@ -119,7 +119,7 @@ CONTENT_SAFETY_DEPLOYMENT=''
 # END .env
 ----
 
-The generated lines contain model connection settings. The notebook authenticates with the OpenShift session saved by the common Setup.
+The generated lines contain model connection settings. The notebook uses the active OpenShift CLI session in the Workbench to register the policies.
 
 [#save-workbench-env]
 == Step 2.4 · Save the settings and register policies in the notebook
@@ -135,15 +135,40 @@ cd /opt/app-root/src/rhoai-ai-safety-workshop
 umask 077
 vi .env
 ----
-. Replace any previous assignments for the keys in the generated block. To add them, press `Esc`, then `G` and `o` to start inserting at the end of the file. Paste the assignments from Step 2.3. Keep the existing pizza model settings and `KUBECONFIG` entry.
+. Replace any previous assignments for the keys in the generated block. To add them, press `Esc`, then `G` and `o` to start inserting at the end of the file. Paste the assignments from Step 2.3. Keep the existing pizza model settings.
 . Press `Esc`, type `:wq`, and press *Enter* to save and exit. From the same directory, check the saved settings.
 +
 [source,bash,role="execute"]
 ----
-grep -E '^(GUARDRAILS_NAMESPACE|GUARDRAILS_SERVICE|MODEL_NAME|MODEL_ENDPOINT|CONTENT_SAFETY_MODEL|CONTENT_SAFETY_ENDPOINT|CONTENT_SAFETY_DEPLOYMENT|KUBECONFIG)=' .env
+grep -E '^(GUARDRAILS_NAMESPACE|GUARDRAILS_SERVICE|MODEL_NAME|MODEL_ENDPOINT|CONTENT_SAFETY_MODEL|CONTENT_SAFETY_ENDPOINT|CONTENT_SAFETY_DEPLOYMENT)=' .env
 ----
 
-The notebooks read `.env` from the checkout root. If the checkout or `KUBECONFIG` entry is missing, complete the xref:setup.adoc#setup[common workshop Setup] and return to this step. In a standalone Workbench, add the generated settings to the checkout's `.env` and use your authenticated `oc` session.
+The notebooks read `.env` from the checkout root. If the checkout is missing, complete the xref:setup.adoc#setup[common workshop Setup] and return to this step. In a standalone Workbench, add the generated settings to the checkout's `.env`.
+
+[#workbench-oc-login]
+=== Check your OpenShift session
+
+. In the Workbench Terminal, check the active user.
++
+[source,bash,role="execute"]
+----
+export PATH="/opt/app-root/src/.ai-safety-workbench/bin:$PATH"
+oc whoami
+----
++
+If it prints your assigned username, such as `user2`, your session is ready. If you see `Unauthorized`, another username, or a `system:serviceaccount:...` identity, sign in with your participant account. JupyterLab sign-in opens the Workbench. The CLI has its own session.
+. In the OpenShift console, open your username menu and select *Copy login command*. Sign in if prompted and select *Display Token*. From that page, use the API server URL and token in the Workbench Terminal. Paste only the token at the hidden prompt.
++
+[source,bash]
+----
+read -rsp 'OpenShift login token: ' openshift_token
+printf '\n'
+oc login --server="<OpenShift API server URL>" --token="$openshift_token"
+unset openshift_token
+oc whoami
+----
++
+Continue when `oc whoami` prints your assigned username. The notebooks use this CLI session.
 
 [#register-policies]
 === Register the policies
@@ -155,25 +180,19 @@ Open `notebooks/05_guardrail_setup.ipynb` in JupyterLab and choose *Python 3.12 
 . In *3. Add Korean few-shot examples*, read the labeled examples and register the few-shot policy. You will compare the standard and few-shot responses to the same prompts in Module 3.
 . In *4. Verify the rollout and save the connection*, wait for NeMo to load all three policies. The cell saves your NeMo URL and served model IDs to `.env` so the next notebook can connect.
 
-[#verify-connection]
-== Step 2.5 · Verify the session and notebook connection
+.Policy registration and rollout from the executed setup notebook
+image::guardrail-02-policy-registration.png[The setup notebook registers the regex baseline and both Nemotron policies and confirms that all three are ready,link=self]
 
-. In the same Workbench Terminal, check the OpenShift session saved by Setup.
-+
-[source,bash,role="execute"]
-----
-PATH="$PWD/../.ai-safety-workbench/bin:$PATH" \
-  KUBECONFIG="$PWD/.workshop/workbench-kubeconfig" oc whoami
-----
-+
-The command should print your workshop username, for example `user2`. In a standalone Workbench, run `oc whoami` with the session you configured.
+[#verify-connection]
+== Step 2.5 · Verify the notebook connection
+
 . In the JupyterLab file browser, open `notebooks/06_guardrail_test.ipynb` and select *Python 3.12 (compulsory pizza)*.
 . Run the code cell under *1. Configure the connection*. Check the printed chat and safety model IDs and look for `NeMo connection ready.` A benign request passed the regex baseline and returned a reply.
 +
 .The connection cell executed in the `user2` Workbench
 image::guardrail-02-connection.png[Executed notebook showing both model IDs and the NeMo connection ready message,link=self]
 
-For HTTP `401`, refresh your OpenShift session by rerunning the xref:setup.adoc#setup[common workshop Setup]. For HTTP `403`, check your account's access to the NeMo Route in your project.
+For HTTP `401`, xref:#workbench-oc-login[sign in again in the Workbench Terminal] and rerun the connection cell. For HTTP `403`, check your account's access to the NeMo Route in your project.
 
 Continue to xref:guardrail-03.adoc[Module 3 · Test regex and revise the Nemotron prompt].
 

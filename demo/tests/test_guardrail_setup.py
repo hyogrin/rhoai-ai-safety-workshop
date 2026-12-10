@@ -3,7 +3,12 @@ import json
 import pytest
 
 from pizza_workshop import guardrail_setup
-from pizza_workshop.guardrails import BASELINE_CONFIG, FEW_SHOT_CONFIG, NEMOTRON_CONFIG, chat_message
+from pizza_workshop.guardrails import (
+    BASELINE_CONFIG,
+    FEW_SHOT_CONFIG,
+    NEMOTRON_CONFIG,
+    chat_message,
+)
 
 
 @pytest.mark.parametrize("content", [
@@ -132,3 +137,24 @@ def test_wait_for_policies_handles_a_deployment_that_is_still_being_created(monk
     monkeypatch.setattr(guardrail_setup, "oc", lambda *_args: "deployment rolled out")
 
     assert guardrail_setup.wait_for_policies("user2", "nemoguardrails", (BASELINE_CONFIG,)) == "deployment rolled out"
+
+
+def test_ready_route_waits_for_admission_without_requiring_a_newer_oc(monkeypatch):
+    pending = {"conditions": [{"type": "Admitted", "status": "False"}]}
+    admitted = {"conditions": [{"type": "Admitted", "status": "True"}]}
+    spec = {"host": "guardrails.example.invalid", "path": "/guardrails", "tls": {"termination": "reencrypt"}}
+    responses = iter((
+        {},
+        {"spec": spec, "status": {"ingress": [pending]}},
+        {"spec": spec, "status": {"ingress": [pending, admitted]}},
+    ))
+
+    def get(project, *args, payload=None):
+        assert project == "user2"
+        assert args == ("get", "route/nemoguardrails", "-o", "json", "--ignore-not-found")
+        return json.dumps(next(responses))
+
+    monkeypatch.setattr(guardrail_setup, "oc", get)
+    monkeypatch.setattr(guardrail_setup.time, "sleep", lambda _seconds: None)
+
+    assert guardrail_setup.ready_route("user2", "nemoguardrails") == "https://guardrails.example.invalid/guardrails"

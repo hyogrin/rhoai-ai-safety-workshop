@@ -2,12 +2,12 @@
 # Install the upstream Agent Sandbox controller, official OpenShell chart, and workshop APIs.
 set -euo pipefail
 mode=all
-if [[ ${1:-} == --configure-only || ${1:-} == --install-only ]]; then
+if [[ ${1:-} == --configure-only || ${1:-} == --install-only || ${1:-} == --prepare-workbench ]]; then
   mode=${1#--}
   shift
 fi
 if [[ $# -ne 0 ]]; then
-  echo "Usage: bash scripts/init_env.sh [--configure-only | --install-only]" >&2
+  echo "Usage: bash scripts/init_env.sh [--configure-only | --install-only | --prepare-workbench]" >&2
   exit 1
 fi
 if [[ -n ${BASH_SOURCE[0]:-} ]]; then
@@ -30,11 +30,14 @@ openshell_namespace=${OPEN_SHELL_NAMESPACE:-compulsory-pizza-openshell}
 controller_namespace=${AGENT_SANDBOX_NAMESPACE:-agent-sandbox-system}
 sandbox_name=${SANDBOX_NAME:-pizza-order}
 
-dependencies=(oc)
+dependencies=()
+if [[ "$mode" != prepare-workbench ]]; then
+  dependencies+=(oc)
+fi
 if [[ "$mode" != install-only ]]; then
   dependencies+=(uv curl tar)
 fi
-if [[ "$mode" != configure-only ]]; then
+if [[ "$mode" == all || "$mode" == install-only ]]; then
   dependencies+=(helm)
 fi
 for dependency in "${dependencies[@]}"; do
@@ -48,9 +51,13 @@ for name in "$workshop_namespace" "$openshell_namespace" "$controller_namespace"
   fi
 done
 
-identity=$(oc whoami --request-timeout=15s)
-cluster_api=$(oc whoami --show-server)
-echo "Configuring compulsory pizza on $cluster_api as $identity."
+if [[ "$mode" == prepare-workbench ]]; then
+  cluster_api=${WORKSHOP_CLUSTER_API:?Run Setup from the OpenShift Web Terminal.}
+else
+  identity=$(oc whoami --request-timeout=15s)
+  cluster_api=$(oc whoami --show-server)
+  echo "Configuring compulsory pizza on $cluster_api as $identity."
+fi
 
 if [[ "$mode" != install-only ]]; then
   case "$(uname -s)/$(uname -m)" in
@@ -91,7 +98,7 @@ PY
   fi
 fi
 
-if [[ "$mode" != configure-only ]]; then
+if [[ "$mode" == all || "$mode" == install-only ]]; then
   crd=$(oc get crd sandboxes.agents.x-k8s.io --ignore-not-found -o name)
   controller=$(oc -n "$controller_namespace" get deployment agent-sandbox-controller --ignore-not-found -o name)
   if [[ -z "$crd" && -z "$controller" && "$controller_namespace" == agent-sandbox-system ]]; then
@@ -114,7 +121,7 @@ if [[ "$mode" != configure-only ]]; then
     --wait --timeout 10m
   helm upgrade --install compulsory-pizza charts/compulsory-pizza \
     --namespace "$workshop_namespace" --create-namespace --wait --timeout 5m
-else
+elif [[ "$mode" == configure-only ]]; then
   oc -n "$openshell_namespace" get service openshell --request-timeout=15s >/dev/null
   oc -n "$openshell_namespace" get secret openshell-client-tls --request-timeout=15s -o name >/dev/null
   oc -n "$workshop_namespace" get service compulsory-pizza-menu compulsory-pizza-checkout compulsory-pizza-travel \
@@ -147,7 +154,9 @@ with NamedTemporaryFile(mode="w", prefix=".env.workshop.", dir=env_file.parent, 
         sys.exit("Warning: .env was created during installation. Its settings have been preserved.")
 PY
 
-echo "Infrastructure ready. Open notebooks/00_pizza_order.ipynb."
+if [[ "$mode" != prepare-workbench ]]; then
+  echo "Infrastructure ready. Open notebooks/00_pizza_order.ipynb."
+fi
 if [[ "$mode" == all ]]; then
   echo "For the browser demo, run make -C demo dev and then make -C demo start from the repository root."
 fi

@@ -272,13 +272,22 @@ def wait_for_policies(project, service, configurations):
 
 
 def ready_route(project, service):
-    oc(project, "wait", "--for=create", f"route/{service}", "--timeout=90s")
-    oc(project, "wait", '--for=jsonpath={.status.ingress[0].conditions[?(@.type=="Admitted")].status}=True',
-       f"route/{service}", "--timeout=90s")
-    route = read_resource(project, f"route/{service}")["spec"]
-    if not route.get("host") or not route.get("tls"):
-        raise RuntimeError(f"Prepare the HTTPS NeMo Route {project}/{service} before registering policies.")
-    route_url = https_url(f"https://{route['host']}{route.get('path', '')}")
-    if route_url.endswith(("/v1", "/v1/chat/completions")):
-        raise ValueError("Use a NeMo Route with a base path before /v1.")
-    return route_url
+    resource = f"route/{service}"
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        route = read_resource(project, resource, optional=True)
+        admitted = any(
+            condition.get("type") == "Admitted" and condition.get("status") == "True"
+            for ingress in route.get("status", {}).get("ingress", [])
+            for condition in ingress.get("conditions", [])
+        )
+        if admitted:
+            spec = route["spec"]
+            if not spec.get("host") or not spec.get("tls"):
+                raise RuntimeError(f"Prepare the HTTPS NeMo Route {project}/{service} before registering policies.")
+            route_url = https_url(f"https://{spec['host']}{spec.get('path', '')}")
+            if route_url.endswith(("/v1", "/v1/chat/completions")):
+                raise ValueError("Use a NeMo Route with a base path before /v1.")
+            return route_url
+        time.sleep(2)
+    raise RuntimeError(f"The NeMo Route {project}/{service} was not admitted within 180 seconds.")

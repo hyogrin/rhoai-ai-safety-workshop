@@ -10,11 +10,9 @@ if [[ $# -eq 3 && "$1" == --prepare-environment ]]; then
   workbench_root=$2
   release_source=$3
 else
-  [[ $# -ge 11 && $# -le 13 ]] || { echo "Start Setup from the OpenShift Web Terminal." >&2; exit 1; }
-  unset access_token model_key
-  IFS= read -r access_token
+  [[ $# -ge 10 && $# -le 11 ]] || { echo "Start Setup from the OpenShift Web Terminal." >&2; exit 1; }
+  unset model_key
   IFS= read -r model_key
-  [[ -n "$access_token" ]] || { echo "No participant session was supplied." >&2; exit 1; }
   workbench_root=$(dirname -- "$PWD")
 fi
 
@@ -90,5 +88,4 @@ if [[ "$prepare_only" == true ]]; then
   exit 0
 fi
 
-printf '%s\n' "$access_token" "$model_key" |
-  "$python" scripts/setup-workbench.py "$@"
+printf '%s\n' "$model_key" | "$python" scripts/setup-workbench.py "$@"

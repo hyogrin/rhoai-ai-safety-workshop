@@ -47,8 +47,10 @@ when configuring Showroom for a release.
   and the Workbench receives the supplied key over standard input.
   The script deploys the participant's demo, clones the exercises into the assigned
   Workbench, and adds the workshop package to the prepared Python environment.
-  [`setup-workbench.py`](../scripts/setup-workbench.py) verifies the model
-  connections and saves settings using the participant's OpenShift session.
+  [`setup-workbench.py`](../scripts/setup-workbench.py) saves settings and
+  verifies the demo sign-in endpoint and any directly configured pizza model.
+  Participants check their active CLI session in the Workbench Terminal before
+  running notebooks that use the OpenShift API.
   For Part 2, [`generate-guardrails-env.sh`](../scripts/generate-guardrails-env.sh)
   reads model settings for the participant's `.env`. It supports a participant's
   own classifier deployment or the instructor's shared HTTPS endpoint. Participants
@@ -60,8 +62,7 @@ when configuring Showroom for a release.
   placeholders. The root `.env` holds local connection settings.
   The `.workshop/` directory holds private session files and exercise evidence.
   Keep both out of Git. Verify login in the *SW Sandbox Demo* tab in Showroom and
-  keep participant kubeconfig, credentials, and run state scoped to that
-  participant.
+  keep credentials and run state scoped to the participant.
 - For Guard Rail work, follow the
   [operator setup path](../content/modules/ROOT/pages/guardrail-02.adoc) and
   [`05_guardrail_setup.ipynb`](../notebooks/05_guardrail_setup.ipynb).

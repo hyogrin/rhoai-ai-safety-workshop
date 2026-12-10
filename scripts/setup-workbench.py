@@ -11,12 +11,8 @@ from urllib.request import Request, build_opener
 
 from dotenv import dotenv_values
 
-from pizza_workshop import maas_key
 from pizza_workshop.guardrails import (
-    BASELINE_CONFIG,
     CHAT_MAX_TOKENS,
-    FEW_SHOT_CONFIG,
-    NEMOTRON_CONFIG,
     SAFETY_MODEL,
     NoRedirects,
     chat_message,
@@ -24,7 +20,7 @@ from pizza_workshop.guardrails import (
 )
 
 
-def probe_connections(demo_url, pizza_url, pizza_model, model_key, guardrails_route, guardrails_model, token):
+def probe_connections(demo_url, pizza_url, pizza_model, model_key, model_auth):
     opener = build_opener(NoRedirects())
     try:
         with opener.open(f"{demo_url.rstrip('/')}/api/v1/workshop/run", timeout=20):
@@ -36,41 +32,35 @@ def probe_connections(demo_url, pizza_url, pizza_model, model_key, guardrails_ro
         raise RuntimeError("The demo did not request OpenShift sign-in.")
     print("Demo app: OpenShift sign-in ready.")
 
-    requests = [(pizza_url, pizza_model, model_key, None)]
-    if guardrails_route:
-        requests.extend(
-            (f"{guardrails_route.rstrip('/')}/v1/chat/completions", guardrails_model, token, config)
-            for config in (BASELINE_CONFIG, NEMOTRON_CONFIG, FEW_SHOT_CONFIG)
-        )
-    for url, model, key, config in requests:
-        payload = {
-            "model": model,
-            "messages": [{"role": "user", "content": "Reply with hello."}],
-            "max_tokens": CHAT_MAX_TOKENS,
-            "temperature": 0,
-        }
-        if config:
-            payload["guardrails"] = {"config_id": config}
-        headers = {"Content-Type": "application/json"}
-        if key:
-            headers["Authorization"] = f"Bearer {key}"
-        request = Request(url, data=json.dumps(payload).encode(), headers=headers)
-        label = config or "Pizza model"
-        try:
-            with opener.open(request, timeout=90) as response:
-                chat_message(json.load(response))
-        except HTTPError as error:
-            raise RuntimeError(f"{label} connection check returned HTTP {error.code}.") from None
-        except (URLError, TimeoutError, ValueError, KeyError, TypeError):
-            raise RuntimeError(f"{label} did not return a chat response.") from None
-        print(f"{label}: connection ready.")
+    if model_auth == "maas":
+        print("Verify the MaaS connection in Notebook 00 after signing in from the Workbench Terminal.")
+        return
+
+    payload = {
+        "model": pizza_model,
+        "messages": [{"role": "user", "content": "Reply with hello."}],
+        "max_tokens": CHAT_MAX_TOKENS,
+        "temperature": 0,
+    }
+    headers = {"Content-Type": "application/json"}
+    if model_key:
+        headers["Authorization"] = f"Bearer {model_key}"
+    request = Request(pizza_url, data=json.dumps(payload).encode(), headers=headers)
+    try:
+        with opener.open(request, timeout=90) as response:
+            chat_message(json.load(response))
+    except HTTPError as error:
+        raise RuntimeError(f"Pizza model connection check returned HTTP {error.code}.") from None
+    except (URLError, TimeoutError, ValueError, KeyError, TypeError):
+        raise RuntimeError("Pizza model did not return a chat response.") from None
+    print("Pizza model: connection ready.")
 
 
-def configure(api, ca, username, pizza_namespace, openshell_namespace, demo_url, pizza_url, pizza_model,
+def configure(api, pizza_namespace, openshell_namespace, demo_url, pizza_url, pizza_model,
               model_auth, guardrails_route, guardrails_model, safety_model="", maas_subscription=""):
-    token, model_key = sys.stdin.readline().rstrip("\n"), sys.stdin.readline().rstrip("\n")
-    if not token or (model_auth == "token" and not model_key):
-        raise ValueError("Restart Setup with your participant credentials.")
+    model_key = sys.stdin.readline().rstrip("\n")
+    if model_auth == "token" and not model_key:
+        raise ValueError("Restart Setup with your participant model API key.")
     if model_auth == "maas" and not maas_subscription:
         raise ValueError("Set the workshop MaaS subscription before running Setup.")
     for url in (api, demo_url, pizza_url):
@@ -85,54 +75,29 @@ def configure(api, ca, username, pizza_namespace, openshell_namespace, demo_url,
 
     workspace = Path(".workshop").resolve()
     workspace.mkdir(mode=0o700, exist_ok=True)
-    kubeconfig = workspace / "workbench-kubeconfig"
     env_file = Path(".env")
     if env_file.is_symlink():
         raise ValueError("Use a local .env file in the workshop checkout.")
-    cluster = {"server": api}
-    if ca:
-        cluster["certificate-authority-data"] = ca
-    kube = {
-        "apiVersion": "v1",
-        "kind": "Config",
-        "clusters": [{"name": "workshop", "cluster": cluster}],
-        "users": [{"name": username, "user": {"token": token}}],
-        "contexts": [{"name": "workshop", "context": {"cluster": "workshop", "user": username}}],
-        "current-context": "workshop",
-    }
     with TemporaryDirectory(prefix="setup-", dir=workspace) as pending:
-        stage = Path(pending)
-        staged_kubeconfig = stage / "kubeconfig"
-        staged_kubeconfig.write_text(json.dumps(kube), encoding="utf-8")
-        staged_kubeconfig.chmod(0o600)
-        staged_env = stage / "env"
+        staged_env = Path(pending) / "env"
         environment = os.environ | {
-            "KUBECONFIG": str(staged_kubeconfig),
+            "WORKSHOP_CLUSTER_API": api,
             "WORKSHOP_NAMESPACE": pizza_namespace,
             "OPEN_SHELL_NAMESPACE": openshell_namespace,
             "SANDBOX_NAME": "pizza-order",
             "WORKSHOP_ENV_FILE": str(staged_env),
             "WORKSHOP_PYTHON": sys.executable,
         }
-        current = subprocess.run(
-            ["oc", "whoami", "--request-timeout=15s"], env=environment, capture_output=True,
-            text=True, check=False, timeout=20,
-        )
-        if current.returncode or current.stdout.strip() != username:
-            raise RuntimeError("The Workbench could not use your OpenShift session. Reopen Web Terminal and rerun Setup.")
-
-        subprocess.run(["bash", "scripts/init_env.sh", "--configure-only"], env=environment, check=True)
-        if maas_subscription:
-            model_key = maas_key(pizza_url, maas_subscription, env=environment)
-        probe_connections(demo_url, pizza_url, pizza_model, model_key, guardrails_route, guardrails_model, token)
+        subprocess.run(["bash", "scripts/init_env.sh", "--prepare-workbench"], env=environment, check=True)
+        probe_connections(demo_url, pizza_url, pizza_model, model_key, model_auth)
         settings = dotenv_values(env_file, interpolate=False) | dotenv_values(staged_env, interpolate=False)
+        settings.pop("KUBECONFIG", None)
         settings.update({
-            "KUBECONFIG": str(kubeconfig),
             "PIZZA_MODEL_SERVICE": "",
             "PIZZA_MAAS_SUBSCRIPTION": maas_subscription,
             "PIZZA_MODEL_URL": pizza_url,
             "PIZZA_MODEL": pizza_model,
-            "PIZZA_MODEL_TOKEN": "" if maas_subscription else model_key,
+            "PIZZA_MODEL_TOKEN": model_key,
         })
         if guardrails_route:
             print(f"Guardrails chat model: {guardrails_model}")
@@ -151,7 +116,6 @@ def configure(api, ca, username, pizza_namespace, openshell_namespace, demo_url,
             encoding="utf-8",
         )
         staged_env.chmod(0o600)
-        staged_kubeconfig.replace(kubeconfig)
         staged_env.replace(env_file)
 
 

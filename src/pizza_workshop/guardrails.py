@@ -12,6 +12,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from dotenv import dotenv_values
 
+from . import run
+
 BASELINE_CONFIG = "guardrail-regex-only"
 NEMOTRON_CONFIG = "guardrail-content-safety"
 FEW_SHOT_CONFIG = "guardrail-content-safety-few-shot"
@@ -88,6 +90,17 @@ class GuardrailsConnection:
         return bool(message.get("refusal")) or reply.strip().casefold() in refusals, reply
 
 
+def require_user_session():
+    message = "Sign in to OpenShift from the Workbench Terminal as your participant user. See Part 2, Module 2."
+    try:
+        username = run("oc", "whoami", "--request-timeout=10s", timeout=15).strip()
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        raise ValueError(message) from None
+    if not username or username.startswith("system:"):
+        raise ValueError(message)
+    return username
+
+
 def load_connection(env_path):
     settings = os.environ | {
         key: value for key, value in dotenv_values(env_path, interpolate=False).items() if value is not None
@@ -100,16 +113,14 @@ def load_connection(env_path):
     if route.endswith(("/v1", "/v1/chat/completions")):
         raise ValueError("GUARDRAILS_ROUTE must be the base route. Remove /v1 or /v1/chat/completions.")
     safety_model = settings.get("GUARDRAILS_SAFETY_MODEL") or SAFETY_MODEL
-    environment = os.environ.copy()
-    if settings.get("KUBECONFIG"):
-        environment["KUBECONFIG"] = settings["KUBECONFIG"]
-    result = subprocess.run(
-        ["oc", "whoami", "-t", "--request-timeout=10s"],
-        env=environment, capture_output=True, text=True, timeout=15, check=False,
-    )
-    bearer_token = result.stdout.strip() if not result.returncode else ""
+    require_user_session()
+    message = "Sign in again from the Workbench Terminal to obtain a user token for the NeMo Route."
+    try:
+        bearer_token = run("oc", "whoami", "-t", "--request-timeout=10s", timeout=15).strip()
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        raise ValueError(message) from None
     if not bearer_token:
-        raise ValueError("An OpenShift session is required. Reopen Web Terminal and rerun Setup.")
+        raise ValueError(message)
     return GuardrailsConnection(route, model, safety_model, bearer_token)
 
 
