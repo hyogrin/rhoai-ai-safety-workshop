@@ -1,6 +1,12 @@
 = Module 6 · Design layered guardrails
 
-The benchmark changed the input prompt while holding the Nemotron weights and the surrounding rails steady. A production policy can also change how it interprets model judgments, combines checks, or trains the classifier. These designs are for discussion. The hands-on benchmark remains the two Nemotron prompts.
+[NOTE]
+.Read-only module
+====
+This module has no commands, notebooks, or cluster changes. Read it to understand how the guardrail you benchmarked fits into a larger production design. Your hands-on work ended in xref:guardrail-05.adoc[Module 5].
+====
+
+The benchmark changed the input prompt while holding the Nemotron weights and the surrounding rails steady. A production policy can also change how it interprets model judgments, combines checks, or trains the classifier. The sections below describe these designs.
 
 == Map classifier judgments to an application decision
 
@@ -23,10 +29,18 @@ Few-shot prompting supplies examples at inference time. It is quick to test and 
 
 Compare the base and tuned versions on the same held-out rows. Track false positives, false negatives, accuracy by category, and decision changes. Include neutral Korean examples and assess the effect on other languages before changing the deployed policy.
 
-== Discuss a design
+== Questions to consider
 
-Pick a false positive and a false negative from the benchmark CSV. Decide whether each would be better handled by a prompt example, a category-specific decision rule, a second check, or model training. Explain which metrics would tell you whether that change was worthwhile.
+When you review a guardrail benchmark, ask these questions about each wrong decision:
 
-Explore {guardrail-source}/6_evaluate_guardrail_advanced.ipynb[the upstream advanced evaluation notebook] for examples of few-shot prompting, category filtering, layered policies, and LoRA.
+* Would a prompt example fix it?
+* Would a category-specific decision rule fix it?
+* Would a second check, such as a pattern check or an output check, catch it?
+* Does it point to a gap that only model training can close?
+* Which metrics would show whether the change was worthwhile? Examples are false positives, false negatives, and accuracy by category.
+
+== Read more
+
+The {guardrail-source}/6_evaluate_guardrail_advanced.ipynb[upstream advanced evaluation notebook] shows examples of few-shot prompting, category filtering, layered policies, and LoRA.
 
 Return to xref:introduction.adoc[Workshop overview].

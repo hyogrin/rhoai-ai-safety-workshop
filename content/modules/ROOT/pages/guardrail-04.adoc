@@ -14,11 +14,21 @@ Measure how the standard and few-shot input prompts behave with the same Nemotro
 
 Run *2. Load K-MHaS*. Record the row count and the number in each class. The notebook loads the validation split of https://huggingface.co/datasets/nayohan/K-MHaS[K-MHaS] at a pinned revision. Label `8` is *Not Hate Speech*. Other labels are grouped as *Hate Speech* for binary scoring. K-MHaS contains offensive text. The notebook prints counts and saves row IDs, labels, and decisions.
 
-image::guardrail-04-nemotron-dataset.png[Executed evaluation notebook showing sample size and class counts,link=self]
+image::guardrails/img-guardrails-K-MHaS.png[Notebook cell 2 loading K-MHaS and printing Loaded 200 rows with 82 hate speech and 118 not hate speech,link=self]
+
+With the default `sample_size = 200`, the last line of the output reads `✅ Loaded 200 rows (82 hate speech, 118 not hate speech).` With `sample_size = 20`, the counts are smaller. The pink output above that line is safe to ignore. It contains a tqdm `IProgress` warning, a note that Hugging Face requests are unauthenticated, and download progress bars for the dataset splits.
 
 == 3. Run both Nemotron policies
 
 Run *3. Run both Nemotron policies*. The notebook wraps each record in the same Korean summarization request and sends it through `guardrail-content-safety` and `guardrail-content-safety-few-shot`. Both use the same 128-token limit for the chat model's response. Look for separate completion totals. Request errors, including server errors returned in an HTTP 200 response, have no policy outcome and are excluded from the paired metrics.
+
+[NOTE]
+.This step takes time
+====
+With `sample_size = 200`, the notebook sends 400 requests: each of the 200 rows goes through both policies. Each request waits for a Nemotron safety check, and any request that passes also waits for the chat model's response. Expect the cell to run for several minutes. The exact time depends on GPU load and how many participants share the models.
+
+Leave the cell running until both completion totals appear. Don't rerun or interrupt it, or the counts start over. If you only want to check that everything works, set `sample_size = 20` in section 1 first.
+====
 
 image::guardrail-04-nemotron-evaluation-progress.png[Executed Nemotron benchmark showing request counts for both configurations,link=self]
 

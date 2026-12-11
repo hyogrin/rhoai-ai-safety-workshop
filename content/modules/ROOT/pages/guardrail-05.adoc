@@ -23,4 +23,4 @@ In the captured run, both policies returned decisions for all 200 rows. The few-
 
 The source lab also publishes a https://hyogrin.github.io/rhoai-evalhub-lab/results/guardrail/guardrail_eval_guardrail-content-safety_2000_report.html[Nemotron report from 2,000 validation samples]. Its {guardrail-source}/3_evaluate_guardrail_nemo.ipynb[evaluation notebook] includes optional MLflow logging.
 
-Continue to xref:guardrail-06.adoc[Module 6 · Design layered guardrails].
+Continue to xref:guardrail-06.adoc[Module 6 · Design layered guardrails (read-only)].

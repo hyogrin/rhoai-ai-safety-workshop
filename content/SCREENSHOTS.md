@@ -45,7 +45,7 @@ The live Playwright run writes the Demo App captures into its test results. The 
 - `guardrail-03-nemotron-standard.png` · Live decisions from the standard Nemotron configuration.
 - `guardrail-03-nemotron-few-shot-prompt.png` · The notebook's local preview of the two labeled Korean examples before policy registration.
 - `guardrails/img-guardrails-response-comparison.png` · Notebook 06 comparison cell with the few-shot results and the regex, standard, and few-shot decisions for all four inputs highlighted.
-- `guardrail-04-nemotron-dataset.png` · The loaded K-MHaS validation sample and its class counts.
+- `guardrails/img-guardrails-K-MHaS.png` · The loaded K-MHaS validation sample and its class counts (200 rows: 82 hate speech, 118 not hate speech).
 - `guardrail-04-nemotron-evaluation-progress.png` · Completed request totals for both Nemotron policies.
 - `guardrail-05-nemotron-paired-results.png` · Paired metrics and corrected or regressed decisions from the benchmark.
 - `guardrail-05-nemotron-html-report.png` · The generated few-shot HTML report and confusion matrix.
