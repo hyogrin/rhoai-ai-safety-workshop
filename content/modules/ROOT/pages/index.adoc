@@ -1,5 +1,15 @@
 = AI Safety on Red Hat AI
 
+Welcome to the workshop. Choose between the English or Korean version and click the corresponding link to get started.
+
+xref:setup.adoc#setup[Get Started -- Setup (English Version)]
+
+xref:kr/index.adoc#index-kr[한국어로 시작하기 -- 소개 (Korean Version)]
+
+Source repository: {workshop-repo}
+
+'''
+
 Follow a pizza agent through two kinds of safety controls. OpenShell limits which services and files an agent process can access. NeMo Guardrails inspects the content of requests and responses sent through a model endpoint. Test each control at the point where it applies.
 
 == What you will test
