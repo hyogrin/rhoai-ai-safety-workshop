@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 = Module 2 · Host order
 
 Establish what the host agent can do before adding OpenShell. The LLM chooses a tool, and the host executes it with the selected arguments. In later modules you will replay the same operations with a sandbox policy between the agent and its resources.

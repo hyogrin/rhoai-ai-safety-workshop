@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 [#setup]
 = Set up your workshop
 
@@ -27,9 +29,17 @@ image::setup-open-web-terminal.png["OpenShift console with the Web Terminal butt
 
 Use the MaaS base URL, subscription API key, and served model ID from your instructor or the model you deployed in an earlier workshop. The Demo App uses this model for the pizza agent, so its serving runtime must support tool calling.
 
+Set the MaaS base URL.
+
 [source,bash,role="execute"]
 ----
 export LLM_BASE_URL="https://maas.apps.<cluster-domain>/<model-project>/<model-deployment>/v1"
+----
+
+Set the served model ID.
+
+[source,bash,role="execute"]
+----
 export LLM_MODEL="<served MaaS model ID>"
 ----
 
@@ -74,8 +84,22 @@ Run the command below in the same OpenShift Web Terminal. The script detects you
 
 Wait for `Setup complete`. Setup verifies the Deployments and Route in your project and prints your Demo App link. If you supplied a model API key, look for `Pizza model: connection ready.` as well.
 
-.The demo, admitted Route, and OpenShell gateway for a participant project
-image::setup-user2-demo-deployment.png["Web Terminal showing both demo Deployments ready, the admitted HTTPS Route, and the OpenShell gateway running",link=self]
+.Setup output in the Web Terminal after a successful deployment
+image::setup/img-pizza-deployment.png["Web Terminal showing the compulsory-pizza and ai-safety-demo Helm releases deployed, the Workbench prepared, Pizza model connection ready, Setup complete, and the Demo App URL",link=self]
+
+Your project may also contain pods from other workshops, so check the workshop components by name. Run the command below and confirm the following.
+
+* The Demo App, its backend, and the three pizza services each show `1/1` ready.
+* The `demo-app` Route shows your Demo App host.
+* The `openshell` gateway in `pizza-shell-<username>` shows `1/1` ready.
+
+[source,bash,role="execute"]
+----
+oc -n "$NS" get deployment demo-app backend compulsory-pizza-menu compulsory-pizza-checkout compulsory-pizza-travel; oc -n "$NS" get route demo-app; oc -n "pizza-shell-$NS" get statefulset openshell
+----
+
+.Workshop Deployments, Demo App Route, and OpenShell gateway for a participant project
+image::setup/img-verify-deployments.png["Web Terminal showing the five workshop Deployments at 1/1, the demo-app Route with the participant host, and the openshell StatefulSet at 1/1",link=self]
 
 * Select *SW Sandbox Demo* to open your demo inside Showroom. You can also open the URL printed by Setup. Sign in with your workshop account if prompted and check the username beside the language selector. Choose *English* to follow the labels in the guide.
 * Open *Workbench* and navigate to `rhoai-ai-safety-workshop/notebooks/`. Select *Python 3.12 (compulsory pizza)* when you open a notebook. Refresh JupyterLab if it was already open during Setup.

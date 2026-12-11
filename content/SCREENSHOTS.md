@@ -5,13 +5,14 @@ Replace the existing PNG with your screenshot of the same name in [`modules/ROOT
 ## Setup
 
 - `setup-open-web-terminal.png` · The participant's OpenShift console with Web Terminal open.
-- `setup-user2-demo-deployment.png` · Operator verification of both demo Deployments, the admitted Route, and the OpenShell gateway in Web Terminal.
+- `setup/img-pizza-deployment.png` · Setup script output in Web Terminal ending with `Setup complete` and the Demo App URL.
+- `setup/img-verify-deployments.png` · Step 2.4 verification command output showing the five workshop Deployments, the `demo-app` Route, and the `openshell` StatefulSet.
 - `setup-workbench.png` · JupyterLab with the workshop notebooks and the selected Python kernel.
 
 ## Part 1 · SW Sandbox
 
-- `sandbox-01-demo-introduction.png` · Demo introduction with the module list.
-- `sandbox-01-terminal-inventory.png` · Ready OpenShell gateway and initial Sandbox inventory.
+- `img-openshellgateway.png` · Ready OpenShell gateway and initial Sandbox inventory.
+- `img-pizzaagent-startflow.png` · Demo introduction with the module list and the Start the demo button highlighted.
 - `sandbox-02-build-cart.png` · Cart request, LLM tool call, and returned cart.
 - `sandbox-02-approved-checkout.png` · Approved checkout tool call and mock receipt.
 - `sandbox-02-travel-probe.png` · Host travel probe and its allowed result.

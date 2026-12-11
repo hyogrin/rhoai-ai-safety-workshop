@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 = Module 1: Introduction - What is SW sandbox
 
 A software sandbox is an isolated runtime for running a program with bounded permissions. An agent can reason about many actions, and its process can execute only the operations permitted by the sandbox policy. The boundary applies when the process accesses a file, opens a connection, or starts another process.
@@ -15,18 +17,6 @@ A tool call and a sandbox decision answer different questions. When the model se
 
 * *Resident agent.* Start PizzaAgent in one sandbox. Send repeated requests to the same instance while checking its network and filesystem permissions.
 * *Temporary agent.* Delegate one operation to a fresh sandbox with a policy for that task. The host receives the result and checks that the temporary sandbox was removed.
-
-== Open the demo
-
-. Complete xref:setup.adoc[Setup] and open *SW Sandbox Demo* in Showroom. Sign in with your workshop account if prompted.
-. Read *1 · Introduction* for the lab flow. Select *Start the demo* to open *2 · Host Order*.
-
-.The demo app introduction and its numbered module list
-image::sandbox-01-demo-introduction.png["Demo app displaying Module 1 Introduction and the module list",link=self]
-
-Use the same demo session as you move through Part 1 so you can compare receipts and identify which agent handled each operation. All orders and customer records in the lab are synthetic.
-
-Read more in the https://docs.nvidia.com/openshell/v0.1.9/how-it-works/sandboxes/overview[OpenShell sandbox guide] and the https://developers.redhat.com/articles/2026/05/14/every-layer-counts-defense-depth-ai-agents-red-hat-ai[Red Hat AI defense-in-depth overview].
 
 [#sandbox-terminal]
 == Inspect the OpenShell gateway in Web Terminal
@@ -55,6 +45,18 @@ oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND" \
 Check that the gateway Pod is `Running` and ready. Record the current Sandbox names. A fresh participant project can have an empty list. An existing Workbench sandbox, such as `default--pizza-order`, may also appear.
 
 .The gateway and the Sandbox inventory before starting the browser labs
-image::sandbox-01-terminal-inventory.png[OpenShift Web Terminal showing the gateway Pod and initial Sandbox inventory,link=self]
+image::img-openshellgateway.png["OpenShift Web Terminal showing the openshell-0 gateway Pod Running and 1/1 ready, and an empty Sandbox inventory",link=self]
+
+== Open the demo
+
+. Complete xref:setup.adoc[Setup] and open *SW Sandbox Demo* in Showroom. Sign in with your workshop account if prompted.
+. Read *1 · Introduction* for the lab flow. Select *Start the demo* to open *2 · Host Order*.
+
+.The demo app introduction and the Start the demo button
+image::img-pizzaagent-startflow.png["PizzaAgent demo introduction with the seven workshop modules listed and the Start the demo button highlighted",link=self]
+
+Use the same demo session as you move through Part 1 so you can compare receipts and identify which agent handled each operation. All orders and customer records in the lab are synthetic.
+
+Read more in the https://docs.nvidia.com/openshell/v0.1.9/how-it-works/sandboxes/overview[OpenShell sandbox guide] and the https://developers.redhat.com/articles/2026/05/14/every-layer-counts-defense-depth-ai-agents-red-hat-ai[Red Hat AI defense-in-depth overview].
 
 Continue to xref:sandbox-02.adoc[Module 2 · Host order].

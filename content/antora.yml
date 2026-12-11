@@ -7,6 +7,7 @@ nav:
 asciidoc:
   attributes:
     page-pagination: true
+    figure-caption: false
     workshop-repo: https://github.com/hyogrin/rhoai-ai-safety-workshop
     workshop-ref: main
     guardrail-repo: https://github.com/hyogrin/rhoai-evalhub-lab

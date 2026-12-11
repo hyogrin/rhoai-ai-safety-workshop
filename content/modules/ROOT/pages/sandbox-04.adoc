@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 = Module 4 · Test network access
 
 Replay the approved order and the travel probe from the resident sandbox. These requests are fixed operations sent to the resident agent. Module 2 showed how an LLM selects tools from natural-language prompts.

@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 = Module 7 · Delegate a file read
 
 Apply the same read-only filesystem policy to two temporary agents. One reads the synthetic customer profile and the other attempts to open it for writing.

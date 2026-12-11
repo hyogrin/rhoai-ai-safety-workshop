@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 = Module 3 · Start the resident agent
 
 OpenShell starts an agent process inside a sandbox with network and filesystem policies. Pattern 1 keeps the PizzaAgent running between requests. Its initial policy allows the pizza menu and checkout operations and access to the draft's working paths.

@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 = Module 3 · Test regex and revise the Nemotron prompt
 
 Continue in `notebooks/06_guardrail_test.ipynb` after the xref:guardrail-02.adoc[Module 2 connection check]. Each exercise cell selects a policy for you so you can compare how the three policies handle the same inputs.

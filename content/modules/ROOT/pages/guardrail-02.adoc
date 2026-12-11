@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 = Module 2 · Set up NeMo Guardrails
 
 The chat model generates replies. https://huggingface.co/nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3[Llama-3.1-Nemotron-Safety-Guard-8B-v3] classifies input and output for the NeMo policies. In this module you will collect the model connections, register the policies in your Workbench notebook, and send a test request through NeMo.

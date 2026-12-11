@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 = Module 6 · Delegate checkout
 
 Pattern 2 gives each delegated task its own temporary OpenShell sandbox. Both tests in this module use the same policy, which permits `POST /checkout` on the pizza service.

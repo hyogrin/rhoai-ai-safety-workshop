@@ -1,3 +1,5 @@
+:imagesdir: ../assets/images
+
 = Module 5 · Test file access
 
 Check what the same resident agent can do with two files. The workshop seeds a synthetic customer profile so you can observe what the policy allows once the file exists.
