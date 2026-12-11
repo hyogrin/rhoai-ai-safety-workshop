@@ -96,6 +96,7 @@ when configuring Showroom for a release.
 
 ```bash
 npx --yes --package @antora/cli@3.2.3 --package @antora/site-generator@3.2.3 \
+  --package @antora/lunr-extension@1.0.0-alpha.13 \
   antora --log-failure-level warn default-site.yml
 ```
 
