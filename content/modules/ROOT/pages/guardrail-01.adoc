@@ -15,7 +15,6 @@ Rules such as regular expressions look for recognizable formats. Classifiers and
 
 In Red Hat OpenShift AI, the TrustyAI Operator manages the NeMo Guardrails service. The application sends a chat request to the service with a configuration ID. The service applies the selected input and output rails and calls the deployed chat model for requests that proceed.
 
-.TrustyAI manages the service that checks requests and responses
 image::nemo-guardrails-architecture.png["The TrustyAI Operator manages a NeMo Guardrails server that checks prompts before reaching the chat model and checks replies before returning them to the client",link=self]
 
 In this lab, first compare the regex and sensitive-data baseline with the policy backed by your assigned safety model. Then evaluate that policy on labeled Korean examples and inspect false positives and false negatives. The main chat LLM and safety model serve different roles. The main LLM generates the reply, and the safety model decides whether the input or output meets the content policy.

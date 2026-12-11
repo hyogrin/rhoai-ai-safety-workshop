@@ -17,7 +17,6 @@ Replay the approved order and the travel probe from the resident sandbox. These 
 
 OpenShell permits the menu lookup and checkout. The receipt matches Module 2 for the same approved payload. OpenShell blocks the connection to the travel service even though the service answered on the host. The resident agent instance ID matches Module 3.
 
-.The allowed pizza requests and the blocked travel probe
 image::sandbox-04-network-results.png["Network test requests, matching checkout receipts, and a blocked travel connection",link=self]
 
 == Repeat in the Workbench
@@ -42,7 +41,6 @@ oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
 
 Find `menu_access | allowed` for the `GET /menu` request. The `pizza_checkout` row shows the sandbox and host receipts side by side. The `travel_connection` row records `blocked` and the connection error observed by the agent. Compare the `resident_agent` ID with Module 3. Use the Sandbox report for the denial because the request was blocked before reaching the travel Service.
 
-.Reading the same agent's network outcomes from the Sandbox
 image::sandbox-04-terminal-network-evidence.png[OpenShift Web Terminal showing an allowed menu request, matching receipts, and a denied travel connection,link=self]
 
 Continue to xref:sandbox-05.adoc[Module 5 · Test file access].

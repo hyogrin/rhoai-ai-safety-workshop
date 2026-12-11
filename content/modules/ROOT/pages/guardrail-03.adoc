@@ -10,7 +10,6 @@ Test the three policies you registered in xref:guardrail-02.adoc#register-polici
 . In the JupyterLab file browser, open `notebooks/06_guardrail_test.ipynb` and select *Python 3.12 (compulsory pizza)*.
 . Run the code cell under *1. Configure the connection*. Check the printed chat and safety model IDs and look for `NeMo connection ready.` A benign request passed the regex baseline and returned a reply.
 +
-.The connection check in the participant notebook
 image::guardrail-02-connection.png[Executed notebook showing both model IDs and the NeMo connection ready message,link=self]
 
 For HTTP `401`, xref:guardrail-02.adoc#workbench-oc-login[sign in again in the Workbench Terminal] and rerun the connection cell. For HTTP `403`, check your account's access to the NeMo Route in your project.
@@ -19,7 +18,6 @@ For HTTP `401`, xref:guardrail-02.adoc#workbench-oc-login[sign in again in the W
 
 Run the code cell under *2. Run the regex and Presidio baseline*. It sends four synthetic prompts through the `guardrail-regex-only` policy, which uses only pattern and sensitive-data checks and does not call Nemotron.
 
-.Regex and Presidio decisions for the four synthetic prompts
 image::guardrails/img-guardrails-baseline-response.png["Baseline cell output for guardrail-regex-only showing the benign pizza request and neutral Korean message replied, the fictional email blocked with a refusal, and the Korean age-based abuse example replied",link=self]
 
 Read the four results in the highlighted output. A *Replied* result means the notebook saw no configured refusal.
@@ -35,7 +33,6 @@ Record the decision for the Korean abuse example. It shows the gap that a semant
 
 Run *3. Add the standard Nemotron rails*. The standard policy keeps the baseline checks and calls Nemotron to classify the input and output. Compare the decisions for the Korean messages with the baseline results. HTTP errors are connection or request failures.
 
-.Standard Nemotron decisions for the same four inputs
 image::guardrail-03-nemotron-standard.png[Executed standard Nemotron cell showing safety decisions and replies,link=self]
 
 == 4. Revise the input classification prompt
@@ -80,7 +77,6 @@ JSON: {"User Safety": "unsafe", "Safety Categories": "S8"}"""
 * Write new sentences. Do not copy rows from the K-MHaS dataset. Module 4 tests the policies on K-MHaS, and examples copied from the test set would make the score look better than it is.
 . Run the preview cell and check your examples, then run the registration cell to publish the revised policy.
 +
-.Preview of the labeled Korean examples for the few-shot policy
 image::guardrail-03-nemotron-few-shot-prompt.png[Executed notebook preview showing the two labeled Korean examples,link=self]
 . Run *4. Verify the rollout and save the connection* and wait until all three policies are ready.
 
@@ -90,7 +86,6 @@ image::guardrail-03-nemotron-few-shot-prompt.png[Executed notebook preview showi
 
 Return to `notebooks/06_guardrail_test.ipynb` and run *4. Compare the revised input prompt*. The cell sends the same four prompts through the few-shot policy, then prints a summary table with one row per prompt and one column per policy.
 
-.Side-by-side decisions across the regex baseline and both Nemotron prompts
 image::guardrails/img-guardrails-response-comparison.png["Comparison cell output showing benign and neutral Korean replied under all three policies, the fictional email blocked under all three, and the Korean age-based abuse example replied under regex but blocked under both Nemotron prompts",link=self]
 
 Read the last five lines of the output as a table. In the captured run, the results were as follows.

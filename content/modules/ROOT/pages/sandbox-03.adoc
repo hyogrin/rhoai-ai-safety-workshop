@@ -14,7 +14,6 @@ OpenShell starts an agent process inside a sandbox with network and filesystem p
 
 The app reports the sandbox and Python process ready. Modules 4 and 5 should report the same resident agent identity.
 
-.The resident process inside OpenShell
 image::sandbox-03-resident-ready.png["Resident sandbox name, agent instance ID, PID, and ready status",link=self]
 
 == Repeat in the Workbench
@@ -40,7 +39,6 @@ oc -n "$SHELL_NAMESPACE" get "pod/$RESIDENT"
 
 Look for `True` in the Sandbox's `READY` column and `1/1 Running` for its workload Pod. Keep `RESIDENT` in this terminal for the remaining modules.
 
-.The resident Sandbox condition and workload Pod readiness
 image::sandbox-03-terminal-resident-ready.png[OpenShift Web Terminal showing the live resident Sandbox Ready condition and running agent Pod,link=self]
 
 Continue to xref:sandbox-04.adoc[Module 4 · Test network access].

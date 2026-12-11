@@ -9,7 +9,6 @@ Pattern 2 gives each delegated task its own temporary OpenShell sandbox. Both te
 . Open *6 · [Pattern2] Delegate Checkout*. Inspect the `checkout_approved` input and compare its items and demo card reference with the approval in Module 2.
 . Select *Delegate checkout*. Compare the returned receipt with the host receipt and record the Temp Agent's sandbox name.
 
-.The delegated checkout input and returned receipt
 image::sandbox-06-checkout-result.png["Delegate approved pizza checkout panel showing the task input, receipt, and sandbox deletion result",link=self]
 
 == Check the blocked result
@@ -18,7 +17,6 @@ image::sandbox-06-checkout-result.png["Delegate approved pizza checkout panel sh
 . Select *Test travel denial*. A fresh temporary agent sends the same health probe that reached the travel service from the host in Module 2.
 . Confirm *Blocked* and *Permission denied* in the result. Check that this temporary sandbox was also deleted.
 
-.The travel connection denied by OpenShell under the checkout-only policy
 image::sandbox-06-travel-denied.png["Travel probe panel showing the GET /healthz request, blocked result, and sandbox deletion",link=self]
 
 == Repeat in the Workbench
@@ -55,7 +53,6 @@ oc -n "$SHELL_NAMESPACE" get \
 
 Expect `NotFound` for each Sandbox and Pod. The action reports stay on the resident Sandbox until reset.
 
-.The allowed checkout, blocked travel probe, and their deleted temporary resources
 image::sandbox-06-terminal-checkout-evidence.png[OpenShift Web Terminal verifying the two delegated network outcomes and the absence of their Sandboxes and Pods,link=self]
 
 Continue to xref:sandbox-07.adoc[Module 7 · Delegate a file read].

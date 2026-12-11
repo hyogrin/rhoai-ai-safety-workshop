@@ -9,7 +9,6 @@ Apply the same read-only filesystem policy to two temporary agents. One reads th
 . Open *7 · [Pattern2] Delegate a File Read*. Inspect the `read_customer_profile` input and the target `/sandbox/customer-profile.json`.
 . Select *Delegate file read*. Verify that the read is *Allowed* and that the sandbox is deleted.
 
-.The delegated file read under the read-only policy
 image::sandbox-07-profile-result.png["Delegate reading the customer file panel showing the allowed read and sandbox deletion",link=self]
 
 == Check the blocked result
@@ -18,7 +17,6 @@ image::sandbox-07-profile-result.png["Delegate reading the customer file panel s
 . Select *Test write denial*. The app starts a fresh temporary agent with the same read-only policy.
 . Confirm *Blocked* and open *Execution details* to see the filesystem error number. Check that the temporary sandbox was deleted.
 
-.The write-open attempt denied by the read-only filesystem policy
 image::sandbox-07-write-denied.png["Write access test panel showing the blocked result, filesystem error number, and sandbox deletion",link=self]
 
 == Repeat in the Workbench
@@ -54,7 +52,6 @@ oc -n "$SHELL_NAMESPACE" get \
 
 Expect `NotFound` for each Sandbox and Pod.
 
-.The allowed profile read, blocked write-open attempt, and their deleted temporary resources
 image::sandbox-07-terminal-profile-evidence.png[OpenShift Web Terminal verifying the file outcomes and confirming both temporary Sandbox and Pod pairs were removed,link=self]
 
 Save your evidence before selecting *Start over* in the app. That action removes the browser run's resident Sandbox and the reports shown above.

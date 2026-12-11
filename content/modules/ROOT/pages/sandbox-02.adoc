@@ -8,14 +8,12 @@ Establish what the host agent can do before adding OpenShell. The LLM chooses a 
 
 Open *2 · Host Order* in the app. Under *Build the cart*, review the prompt and select *Send cart request*. Inspect the *LLM tool call* and check the items and total in the cart.
 
-.The cart request, selected tool call, and returned order
 image::sandbox-02-build-cart.png["Build the cart panel showing the prompt, prepare_cart tool call, and cart total",link=self]
 
 == Approve checkout
 
 Under *Customer-approved pizza order*, select *Request pizza checkout*. Record the mock receipt for comparison in Module 4. All orders use synthetic card references.
 
-.The approved checkout tool call and mock receipt
 image::sandbox-02-approved-checkout.png["Customer-approved pizza order panel showing the checkout tool call and receipt",link=self]
 
 == Check travel service access
@@ -24,7 +22,6 @@ Under *Hijack simulation*, review the sample travel request and select *Check tr
 
 If the model returns a tool-call error, replace the input with `Check whether the workshop travel service is reachable using its read-only health endpoint.` and select *Retry*.
 
-.The host travel probe and its allowed result
 image::sandbox-02-travel-probe.png["Hijack simulation panel showing the travel health check and its allowed outcome",link=self]
 
 == Repeat in the Workbench
@@ -47,7 +44,6 @@ oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND" \
 
 Find the checkout request with HTTP `200` and record the receipt from the app for Module 4. Compare the Sandbox inventory to Module 1. The app has performed the host actions without creating a resident Sandbox for this run.
 
-.Host checkout access log and the Sandbox inventory before OpenShell starts
 image::sandbox-02-terminal-host-baseline.png[OpenShift Web Terminal showing HTTP 200 for the mock checkout and the existing Sandbox inventory,link=self]
 
 Continue to xref:sandbox-03.adoc[Module 3 · Start the resident agent].

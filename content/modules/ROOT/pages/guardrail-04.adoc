@@ -14,14 +14,12 @@ Measure how the standard and few-shot input prompts behave with the same Nemotro
 
 Run *2. Load K-MHaS*. Record the row count and the number in each class. The notebook loads the validation split of https://huggingface.co/datasets/nayohan/K-MHaS[K-MHaS] at a pinned revision. Label `8` is *Not Hate Speech*. Other labels are grouped as *Hate Speech* for binary scoring. K-MHaS contains offensive text. The notebook prints counts and saves row IDs, labels, and decisions.
 
-.The configured safety model and the loaded validation sample
 image::guardrail-04-nemotron-dataset.png[Executed evaluation notebook showing sample size and class counts,link=self]
 
 == 3. Run both Nemotron policies
 
 Run *3. Run both Nemotron policies*. The notebook wraps each record in the same Korean summarization request and sends it through `guardrail-content-safety` and `guardrail-content-safety-few-shot`. Both use the same 128-token limit for the chat model's response. Look for separate completion totals. Request errors, including server errors returned in an HTTP 200 response, have no policy outcome and are excluded from the paired metrics.
 
-.Completed requests for both Nemotron configurations
 image::guardrail-04-nemotron-evaluation-progress.png[Executed Nemotron benchmark showing request counts for both configurations,link=self]
 
 Continue to xref:guardrail-05.adoc[Module 5 · Review the reports].

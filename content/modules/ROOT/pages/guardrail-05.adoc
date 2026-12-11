@@ -8,10 +8,8 @@ Run *4. Export and compare reports* in `notebooks/07_guardrail_evaluation.ipynb`
 * The *HTML report* shows the confusion matrix, precision, recall, F1, accuracy, and filter rates by category.
 * The notebook reports paired metrics for the rows where both configurations returned a decision. *Corrected* counts rows the revision fixed. *Regressed* counts rows the revision previously got right and now gets wrong.
 
-.The paired metrics and decision changes for the two Nemotron prompts
 image::guardrail-05-nemotron-paired-results.png[Executed benchmark output showing paired row counts and changes in precision recall false-positive and false-negative rates,link=self]
 
-.An HTML report produced by the Nemotron benchmark
 image::guardrail-05-nemotron-html-report.png[Nemotron HTML report showing model settings and the confusion matrix,link=self]
 
 == Check the result
