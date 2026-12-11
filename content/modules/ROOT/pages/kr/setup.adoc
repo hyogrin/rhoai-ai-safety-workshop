@@ -1,0 +1,9 @@
+:imagesdir: ../../assets/images
+
+[#setup-kr]
+= 워크숍 설정
+
+[NOTE]
+====
+한국어 번역을 준비 중입니다. 지금은 xref:setup.adoc[영문 페이지]를 참고하세요.
+====

@@ -1,0 +1,9 @@
+:imagesdir: ../../assets/images
+
+[#sandbox-02-kr]
+= 모듈 2 · 호스트 주문
+
+[NOTE]
+====
+한국어 번역을 준비 중입니다. 지금은 xref:sandbox-02.adoc[영문 페이지]를 참고하세요.
+====

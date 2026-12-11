@@ -28,6 +28,8 @@ Run `notebooks/02_network_policy.ipynb`. It copies the approved draft to the res
 
 Complete *Test network access* in *SW Sandbox Demo*. Read the report from the resident Sandbox you recorded in xref:sandbox-03.adoc#verify-resident[Module 3].
 
+include::partial$restore-terminal-vars.adoc[]
+
 [source,bash,role="execute"]
 ----
 oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |

@@ -1,0 +1,19 @@
+[TIP]
+.Web Terminal restarted, or a command fails with an empty name?
+====
+The Web Terminal clears its variables when it times out or restarts. Run this block to set them again, then rerun the command. It finds your resident Sandbox from the Demo App automatically.
+
+[source,bash,role="execute"]
+----
+PARTICIPANT=$(oc whoami)
+SETUP_CONFIGMAP="ai-safety-setup-$PARTICIPANT"
+SETUP_NAMESPACE=${WORKSHOP_SETUP_NAMESPACE:-$PARTICIPANT}
+PIZZA_NAMESPACE=$(oc -n "$SETUP_NAMESPACE" get cm "$SETUP_CONFIGMAP" -o jsonpath='{.data.workshopNamespace}')
+SHELL_NAMESPACE=$(oc -n "$SETUP_NAMESPACE" get cm "$SETUP_CONFIGMAP" -o jsonpath='{.data.openshellNamespace}')
+SANDBOX_KIND=sandboxes.agents.x-k8s.io
+RESIDENT=$(oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND" --sort-by=.metadata.creationTimestamp -o name | grep -o 'default--web-.*' | tail -n 1)
+echo "Pizza: $PIZZA_NAMESPACE | OpenShell: $SHELL_NAMESPACE | Resident: ${RESIDENT:-none yet}"
+----
+
+`Resident: none yet` is expected before you select *Start sandbox* in Module 3.
+====

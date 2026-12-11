@@ -23,7 +23,9 @@ Run `notebooks/03_filesystem_policy.ipynb`. The setup cell places the synthetic 
 
 == Verify the filesystem decisions in Web Terminal
 
-Complete *Test file access* in *SW Sandbox Demo* and wait for the results. Query the resident Sandbox you recorded in xref:sandbox-03.adoc#verify-resident[Module 3]. If you started a new demo run, update `RESIDENT` with its Sandbox name first.
+Complete *Test file access* in *SW Sandbox Demo* and wait for the results. Query the resident Sandbox you recorded in xref:sandbox-03.adoc#verify-resident[Module 3]. If you started a new demo run, run the block in the tip below to find its Sandbox.
+
+include::partial$restore-terminal-vars.adoc[]
 
 [source,bash,role="execute"]
 ----

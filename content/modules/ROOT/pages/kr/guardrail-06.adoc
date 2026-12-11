@@ -1,0 +1,9 @@
+:imagesdir: ../../assets/images
+
+[#guardrail-06-kr]
+= 모듈 6 · 계층형 가드레일 설계
+
+[NOTE]
+====
+한국어 번역을 준비 중입니다. 지금은 xref:guardrail-06.adoc[영문 페이지]를 참고하세요.
+====

@@ -35,6 +35,8 @@ Run `notebooks/00_pizza_order.ipynb` through *Simulate the hijack scenario*. The
 
 Run these commands immediately after the approval and travel check. Use the project variables from xref:sandbox-01.adoc#sandbox-terminal[Module 1].
 
+include::partial$restore-terminal-vars.adoc[]
+
 [source,bash,role="execute"]
 ----
 oc -n "$PIZZA_NAMESPACE" logs -l app.kubernetes.io/component=checkout \

@@ -1,0 +1,9 @@
+:imagesdir: ../../assets/images
+
+[#guardrail-05-kr]
+= 모듈 5 · 보고서 검토
+
+[NOTE]
+====
+한국어 번역을 준비 중입니다. 지금은 xref:guardrail-05.adoc[영문 페이지]를 참고하세요.
+====

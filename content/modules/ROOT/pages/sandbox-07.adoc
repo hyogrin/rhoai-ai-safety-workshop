@@ -29,6 +29,8 @@ Continue `notebooks/04_policy_update.ipynb` at *Delegate a profile read* and run
 
 In *SW Sandbox Demo*, run *Delegate file read* and *Test write denial* and wait for *Allowed* and *Blocked*. Read both reports from the resident Sandbox you recorded in xref:sandbox-03.adoc#verify-resident[Module 3].
 
+include::partial$restore-terminal-vars.adoc[]
+
 [source,bash,role="execute"]
 ----
 oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |

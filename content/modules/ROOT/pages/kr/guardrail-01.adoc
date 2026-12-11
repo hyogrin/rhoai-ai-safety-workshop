@@ -1,0 +1,9 @@
+:imagesdir: ../../assets/images
+
+[#guardrail-01-kr]
+= 모듈 1: 소개 - AI 가드레일이란
+
+[NOTE]
+====
+한국어 번역을 준비 중입니다. 지금은 xref:guardrail-01.adoc[영문 페이지]를 참고하세요.
+====

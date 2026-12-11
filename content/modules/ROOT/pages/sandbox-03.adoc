@@ -24,11 +24,14 @@ Run `notebooks/01_setup.ipynb`. Keep the notebook checkout and its resident sand
 [#verify-resident]
 == Verify the resident Sandbox in Web Terminal
 
-Copy the Sandbox name from *Sandbox status* in the Demo App. In the terminal from Module 1, *replace `web-REPLACE_ME` with that name*. Keep the `default--` prefix used by the OpenShift Sandbox and workload Pod.
+Look up the resident Sandbox that the Demo App just started. The command finds the newest `default--web-` Sandbox and prints its name. Check that the name matches *Sandbox status* in the Demo App with the `default--` prefix added.
+
+include::partial$restore-terminal-vars.adoc[]
 
 [source,bash,role="execute"]
 ----
-RESIDENT=default--web-REPLACE_ME
+RESIDENT=$(oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND" --sort-by=.metadata.creationTimestamp -o name | grep -o 'default--web-.*' | tail -n 1)
+echo "Resident: ${RESIDENT:-not found. Select Start sandbox in the Demo App first.}"
 
 oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" \
   -o 'custom-columns=SANDBOX:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status'

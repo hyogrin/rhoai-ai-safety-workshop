@@ -17,3 +17,22 @@
 * xref:guardrail-04.adoc[Module 4 · Benchmark Nemotron on K-MHaS]
 * xref:guardrail-05.adoc[Module 5 · Review the reports]
 * xref:guardrail-06.adoc[Module 6 · Design layered guardrails]
+
+.한국어 (Korean)
+* xref:kr/index.adoc[소개]
+* xref:kr/setup.adoc[워크숍 설정]
+* 파트 1 · SW 샌드박스
+** xref:kr/sandbox-01.adoc[모듈 1: 소개 - SW 샌드박스란]
+** xref:kr/sandbox-02.adoc[모듈 2 · 호스트 주문]
+** xref:kr/sandbox-03.adoc[모듈 3 · 상주 에이전트 시작]
+** xref:kr/sandbox-04.adoc[모듈 4 · 네트워크 접근 테스트]
+** xref:kr/sandbox-05.adoc[모듈 5 · 파일 접근 테스트]
+** xref:kr/sandbox-06.adoc[모듈 6 · 체크아웃 위임]
+** xref:kr/sandbox-07.adoc[모듈 7 · 파일 읽기 위임]
+* 파트 2 · 가드레일
+** xref:kr/guardrail-01.adoc[모듈 1: 소개 - AI 가드레일이란]
+** xref:kr/guardrail-02.adoc[모듈 2 · NeMo Guardrails 설정]
+** xref:kr/guardrail-03.adoc[모듈 3 · 정규식 테스트 및 Nemotron 프롬프트 수정]
+** xref:kr/guardrail-04.adoc[모듈 4 · K-MHaS로 Nemotron 벤치마크]
+** xref:kr/guardrail-05.adoc[모듈 5 · 보고서 검토]
+** xref:kr/guardrail-06.adoc[모듈 6 · 계층형 가드레일 설계]

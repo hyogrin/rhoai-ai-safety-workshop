@@ -1,0 +1,9 @@
+:imagesdir: ../../assets/images
+
+[#sandbox-04-kr]
+= 모듈 4 · 네트워크 접근 테스트
+
+[NOTE]
+====
+한국어 번역을 준비 중입니다. 지금은 xref:sandbox-04.adoc[영문 페이지]를 참고하세요.
+====

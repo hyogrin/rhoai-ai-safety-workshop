@@ -30,6 +30,8 @@ Open `notebooks/04_policy_update.ipynb` and run through *Test the travel connect
 
 Complete *Delegate checkout* and *Test travel denial* in *SW Sandbox Demo*. Query both reports on the resident Sandbox you recorded in xref:sandbox-03.adoc#verify-resident[Module 3].
 
+include::partial$restore-terminal-vars.adoc[]
+
 [source,bash,role="execute"]
 ----
 oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
