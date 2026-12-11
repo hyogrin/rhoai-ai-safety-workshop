@@ -2,7 +2,7 @@
 
 Send natural-language requests to an LLM-powered pizza agent. Prepare a cart, submit the approved pizza order, and compare travel service connectivity before and after adding OpenShell. In the browser workshop's Pattern 1, the resident sandbox allows menu lookup and `POST /checkout` on the pizza service. OpenShell blocks travel connections and customer profile access. In Pattern 2, the host agent delegates each action to a temporary instance of the Pattern 1 agent and receives the result before deleting its sandbox. All charges use synthetic cards.
 
-The [Showroom](content/modules/ROOT/pages/index.adoc) pairs the Demo App with OpenShell notebook exercises and a Workbench Guard Rail lab. Run [Setup](content/modules/ROOT/pages/setup.adoc) in the OpenShift Web Terminal to deploy your demo and prepare your assigned Workbench. The [Field Source Showroom script](https://github.com/jingggg-wenn/rhoai-field-source-setup-guide/blob/main/scripts/workshop-prep/deploy-showroom.sh) configures the Showroom for this repository.
+The [Showroom](content/modules/ROOT/pages/introduction.adoc) pairs the Demo App with OpenShell notebook exercises and a Workbench Guard Rail lab. Run [Setup](content/modules/ROOT/pages/setup.adoc) in the OpenShift Web Terminal to deploy your demo and prepare your assigned Workbench. The [Field Source Showroom script](https://github.com/jingggg-wenn/rhoai-field-source-setup-guide/blob/main/scripts/workshop-prep/deploy-showroom.sh) configures the Showroom for this repository.
 
 ## Quick start
 

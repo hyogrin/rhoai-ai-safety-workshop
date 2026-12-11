@@ -36,11 +36,11 @@ The live Playwright run writes the Demo App captures into its test results. The 
 
 - `guardrail-02-policy-registration.png` · The registration and rollout cells from `05_guardrail_setup.ipynb`, executed after signing in from the `user2` Workbench and exported as HTML for capture.
 - `guardrail-02-connection.png` · The connection cell from `06_guardrail_test.ipynb`, executed in the `user2` Workbench and exported as HTML for capture.
-- `guardrail-02-nemotron-model-deployment.png` · Model deployment overview and resource name.
+- `guardrails/img-nemotron-model-deployment-1.png` · Completed Model deployment page with the resource name, deployment method, hardware profile, accelerator preset, replica count, and Next highlighted.
 - `guardrail-02-nemotron-deployment-method.png` · The single-node LLM inference service selection.
 - `guardrail-02-nemotron-hardware-profile.png` · One NVIDIA L4 GPU.
 - `guardrail-02-nemotron-accelerator.png` · Manual selection of the single-node vLLM accelerator configuration.
-- `guardrail-02-nemotron-advanced-settings.png` · Advanced settings before adding the context argument.
+- `guardrails/img-nemotron-model-deployment.png` · Completed advanced settings with the availability options unchecked, token authentication selected, and `--max-model-len=8192` entered.
 - `guardrail-03-nemotron-regex-baseline.png` · Live regex and Presidio decisions for the synthetic prompts.
 - `guardrail-03-nemotron-standard.png` · Live decisions from the standard Nemotron configuration.
 - `guardrail-03-nemotron-few-shot-prompt.png` · The notebook's local preview of the two labeled Korean examples before policy registration.

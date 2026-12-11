@@ -1,0 +1,9 @@
+:imagesdir: ../../assets/images
+
+[#introduction-kr]
+= 소개
+
+[NOTE]
+====
+한국어 번역을 준비 중입니다. 지금은 xref:introduction.adoc[영문 페이지]를 참고하세요.
+====

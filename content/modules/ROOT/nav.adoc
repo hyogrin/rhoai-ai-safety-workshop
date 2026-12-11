@@ -1,4 +1,4 @@
-* xref:index.adoc[Introduction]
+* xref:introduction.adoc[Introduction]
 * xref:setup.adoc[Setup]
 
 .Part 1 · SW Sandbox
@@ -19,7 +19,7 @@
 * xref:guardrail-06.adoc[Module 6 · Design layered guardrails]
 
 .한국어 (Korean)
-* xref:kr/index.adoc[소개]
+* xref:kr/introduction.adoc[소개]
 * xref:kr/setup.adoc[워크숍 설정]
 * 파트 1 · SW 샌드박스
 ** xref:kr/sandbox-01.adoc[모듈 1: 소개 - SW 샌드박스란]

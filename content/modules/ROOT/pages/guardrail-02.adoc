@@ -9,7 +9,7 @@ Complete the xref:setup.adoc#setup[common workshop Setup] to prepare your Workbe
 [#deploy-the-models]
 == Step 2.1 · Prepare the chat model and choose a Nemotron endpoint
 
-See the xref:index.adoc#prerequisites[cluster prerequisites] for the operator and Workbench requirements. Check GPU availability before choosing a Nemotron path.
+See the xref:introduction.adoc#prerequisites[cluster prerequisites] for the operator and Workbench requirements. Check GPU availability before choosing a Nemotron path.
 
 === Choose the main chat model
 
@@ -19,34 +19,27 @@ Reuse the chat deployment from Part 1 if it is an `LLMInferenceService` reachabl
 
 Use this path when your project can allocate an additional GPU for the safety model. In the OpenShift AI model catalog, open *Llama-3.1-Nemotron-Safety-Guard-8B-v3* and click *Deploy model*. Select your project. Use the catalog's model source. The example uses the Red Hat ModelCar at `oci://registry.redhat.io/rhai/modelcar-nvidia-llama-3-1-nemotron-safety-guard-8b-v3:3.0`. In *Model deployment*, confirm the resource name `llama-31-nemotron-safety-guard`.
 
-.The model deployment wizard with the safety model name and selected options
-image::guardrail-02-nemotron-model-deployment.png[Model deployment name and the selected single-node options,link=self]
-
 ==== Select the deployment method
 
 Choose *LLM inference service*, the first option. This creates a KServe `LLMInferenceService` and matches the wizard screens below. The workshop uses the single-node workload service from inside the cluster.
 
-.The selected LLM inference service option
 image::guardrail-02-nemotron-deployment-method.png[LLM inference service selected in the deployment method list,link=self]
 
 ==== Select the accelerator and replica count
 
 . In *Hardware profile*, select *gpu-profile (L4)*. Check that the deployment requests *one GPU*. The L4 has 24 GB of GPU memory.
 +
-.The hardware profile with one L4 GPU by default
 image::guardrail-02-nemotron-hardware-profile.png[Hardware profile gpu-profile L4 with a default request of one GPU,link=self]
 . In *Accelerator configuration*, select *Manual selection* and choose *vLLM NVIDIA CUDA GPU LLMInferenceServiceConfig Single Node*.
 +
-.The manually selected single-node vLLM accelerator preset
 image::guardrail-02-nemotron-accelerator.png[Single Node vLLM NVIDIA CUDA GPU accelerator preset,link=self]
-. Keep *Replica count* at *1*. Click *Next*.
+. Keep *Replica count* at *1*. Check that the *Model deployment* page matches the screenshot below, then click *Next*.
++
+image::guardrails/img-nemotron-model-deployment-1.png["Model deployment page with the llama-31-nemotron-safety-guard resource name, LLM inference service, gpu-profile (L4), the single-node vLLM accelerator preset, replica count 1, and the Next button highlighted",link=self]
 
 ==== Set the runtime argument
 
 In *Advanced settings*, leave *Add as AI asset endpoint* and *Publish as MaaS* unchecked for this internal workshop deployment. The capture shows *Require token authentication* selected for the routed endpoint. Participants authenticate to the NeMo Route with their OpenShift sessions. NeMo uses the internal workload service for the example deployment.
-
-.Advanced settings before adding the workshop runtime argument
-image::guardrail-02-nemotron-advanced-settings.png[Advanced settings with model availability and the Add custom runtime arguments checkbox,link=self]
 
 Enable *Add custom runtime arguments* and enter this single argument.
 
@@ -54,6 +47,8 @@ Enable *Add custom runtime arguments* and enter this single argument.
 ----
 --max-model-len=8192
 ----
+
+image::guardrails/img-nemotron-model-deployment.png["Advanced settings with Add as AI asset endpoint and Publish as MaaS unchecked, Require token authentication selected, and --max-model-len=8192 entered as a custom runtime argument",link=self]
 
 On the workshop L4, the default model configuration requested a context of 131,072 tokens. vLLM reported that the KV cache for that context exceeded the available GPU memory. The 8,192-token limit leaves room for the cache and covers the prompts used in this workshop.
 
@@ -80,7 +75,6 @@ Use the *OpenShift Web Terminal* to generate the `.env` lines. In Step 2.4, use 
 
 In the OpenShift console, select the *>_* icon in the masthead. The Web Terminal can open in the `openshift-terminal` project.
 
-.The OpenShift Web Terminal
 image::setup-open-web-terminal.png[OpenShift console with the Web Terminal open,link=self]
 
 [#generate-connection-settings]
@@ -182,7 +176,6 @@ Open `notebooks/05_guardrail_setup.ipynb` in JupyterLab and choose *Python 3.12 
 . In *3. Add Korean few-shot examples*, read the labeled examples and register the few-shot policy. You will compare the standard and few-shot responses to the same prompts in Module 3.
 . In *4. Verify the rollout and save the connection*, wait for NeMo to load all three policies. The cell saves your NeMo URL and served model IDs to `.env` so the next notebook can connect.
 
-.Policy registration and rollout from the executed setup notebook
 image::guardrail-02-policy-registration.png[The setup notebook registers the regex baseline and both Nemotron policies and confirms that all three are ready,link=self]
 
 [#verify-connection]
@@ -191,7 +184,6 @@ image::guardrail-02-policy-registration.png[The setup notebook registers the reg
 . In the JupyterLab file browser, open `notebooks/06_guardrail_test.ipynb` and select *Python 3.12 (compulsory pizza)*.
 . Run the code cell under *1. Configure the connection*. Check the printed chat and safety model IDs and look for `NeMo connection ready.` A benign request passed the regex baseline and returned a reply.
 +
-.The connection cell executed in the `user2` Workbench
 image::guardrail-02-connection.png[Executed notebook showing both model IDs and the NeMo connection ready message,link=self]
 
 For HTTP `401`, xref:#workbench-oc-login[sign in again in the Workbench Terminal] and rerun the connection cell. For HTTP `403`, check your account's access to the NeMo Route in your project.

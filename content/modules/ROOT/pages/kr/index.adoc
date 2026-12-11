@@ -1,9 +1,0 @@
-:imagesdir: ../../assets/images
-
-[#index-kr]
-= Red Hat AI 기반 AI 안전성
-
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:index.adoc[영문 페이지]를 참고하세요.
-====

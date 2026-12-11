@@ -29,4 +29,4 @@ Pick a false positive and a false negative from the benchmark CSV. Decide whethe
 
 Explore {guardrail-source}/6_evaluate_guardrail_advanced.ipynb[the upstream advanced evaluation notebook] for examples of few-shot prompting, category filtering, layered policies, and LoRA.
 
-Return to xref:index.adoc[Workshop overview].
+Return to xref:introduction.adoc[Workshop overview].
