@@ -3,7 +3,337 @@
 [#guardrail-02-kr]
 = 모듈 2 · NeMo Guardrails 설정 및 정책 등록
 
-[NOTE]
+채팅 모델은 응답을 생성합니다. https://huggingface.co/nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3[Llama-3.1-Nemotron-Safety-Guard-8B-v3]는 NeMo 정책을 위해 입력과 출력을 분류합니다. 이 모듈에서는 모델 연결 정보를 수집하고 Workbench 노트북에서 정책을 등록합니다. 정책 테스트는 모듈 3에서 진행합니다.
+
+xref:kr/setup.adoc[공통 워크숍 설정]을 완료하여 Workbench와 OpenShift 세션을 준비합니다. 각 참가자는 본인 프로젝트의 NeMo 엔드포인트와 정책을 사용합니다. 해당 프로젝트에 Nemotron 인스턴스를 배포할지, 강사가 제공하는 모델에 연결할지 선택합니다. 공유 Nemotron 배포는 하나의 모델 배포로 그룹 전체에 서비스를 제공합니다.
+
+[#deploy-the-models-kr]
+== 단계 2.1 · 채팅 모델 준비 및 Nemotron 엔드포인트 선택
+
+Operator 및 Workbench 요구 사항은 xref:kr/introduction.adoc#prerequisites-kr[클러스터 사전 요구 사항]을 참고하십시오. Nemotron 경로를 선택하기 전에 GPU 가용성을 확인합니다.
+
+=== 메인 채팅 모델 선택
+
+Part 1의 채팅 배포가 프로젝트의 NeMo 서비스에서 접근할 수 있는 `LLMInferenceService` 라면 그대로 재사용합니다. *LLM inference service* 로 할당된 채팅 모델을 배포할 수도 있습니다. 배포 리소스 이름을 기록합니다. 예시에서는 `redhataigemma-4-e4b-it` 와 해당 내부 KServe 워크로드 Service를 사용합니다.
+
+=== 옵션 A · 본인 프로젝트에 Nemotron 배포
+
+프로젝트에서 안전 모델용 GPU를 추가로 할당할 수 있을 때 이 경로를 사용합니다. 아래 단계를 펼쳐 모델 카탈로그에서 배포합니다.
+
+.옵션 A 배포 단계 보기
+[%collapsible]
 ====
-한국어 번역을 준비 중입니다. 지금은 xref:guardrail-02.adoc[영문 페이지]를 참고하세요.
+OpenShift AI 모델 카탈로그에서 *Llama-3.1-Nemotron-Safety-Guard-8B-v3* 를 열고 *Deploy model* 을 클릭합니다. 본인 프로젝트를 선택합니다. 카탈로그의 모델 소스를 사용합니다. 예시에서는 `oci://registry.redhat.io/rhai/modelcar-nvidia-llama-3-1-nemotron-safety-guard-8b-v3:3.0` 의 Red Hat ModelCar를 사용합니다. *Model deployment* 에서 리소스 이름이 `llama-31-nemotron-safety-guard` 인지 확인합니다.
+
+[discrete]
+==== 배포 방법 선택
+
+첫 번째 옵션인 *LLM inference service* 를 선택합니다. 이 옵션은 KServe `LLMInferenceService` 를 생성하며 아래 마법사 화면과 일치합니다. 워크숍에서는 클러스터 내부에서 단일 노드 워크로드 서비스를 사용합니다.
+
+image::guardrail-02-nemotron-deployment-method.png[배포 방법 목록에서 LLM inference service가 선택된 화면,link=self]
+
+[discrete]
+==== 가속기 및 레플리카 수 선택
+
+. *Hardware profile* 에서 *gpu-profile (L4)* 를 선택합니다. 배포가 *GPU 1개* 를 요청하는지 확인합니다. L4의 GPU 메모리는 24 GB입니다.
++
+image::guardrail-02-nemotron-hardware-profile.png[기본 요청이 GPU 1개인 gpu-profile L4 하드웨어 프로필,link=self]
+. *Accelerator configuration* 에서 *Manual selection* 을 선택하고 *vLLM NVIDIA CUDA GPU LLMInferenceServiceConfig Single Node* 를 선택합니다.
++
+image::guardrail-02-nemotron-accelerator.png[Single Node vLLM NVIDIA CUDA GPU 가속기 프리셋,link=self]
+. *Replica count* 는 *1* 로 유지합니다. *Model deployment* 페이지가 아래 화면 캡처와 일치하는지 확인한 후 *Next* 를 클릭합니다.
++
+image::guardrails/img-nemotron-model-deployment-1.png["llama-31-nemotron-safety-guard 리소스 이름, LLM inference service, gpu-profile (L4), 단일 노드 vLLM 가속기 프리셋, 레플리카 수 1, 강조 표시된 Next 버튼이 있는 Model deployment 페이지",link=self]
+
+[discrete]
+==== 런타임 인수 설정
+
+*Advanced settings* 에서 이 내부 워크숍 배포에 대해 *Add as AI asset endpoint* 와 *Publish as MaaS* 는 선택하지 않은 상태로 둡니다. 화면 캡처에서는 라우팅된 엔드포인트에 대해 *Require token authentication* 이 선택되어 있습니다. 참가자는 OpenShift 세션으로 NeMo Route에 인증합니다. 예시 배포에서 NeMo는 내부 워크로드 서비스를 사용합니다.
+
+*Add custom runtime arguments* 를 활성화하고 다음 인수 하나를 입력합니다.
+
+[source,text]
+----
+--max-model-len=8192
+----
+
+image::guardrails/img-nemotron-model-deployment.png["Add as AI asset endpoint와 Publish as MaaS가 선택 해제되고, Require token authentication이 선택되었으며, --max-model-len=8192가 사용자 지정 런타임 인수로 입력된 Advanced settings",link=self]
+
+워크숍 L4에서 기본 모델 구성은 131,072 토큰의 컨텍스트를 요청했습니다. vLLM은 해당 컨텍스트의 KV 캐시가 사용 가능한 GPU 메모리를 초과한다고 보고했습니다. 8,192 토큰 제한은 캐시를 위한 공간을 남기면서 이 워크숍에서 사용하는 프롬프트를 충분히 처리합니다.
+
+*Next* 를 클릭하고 설정을 검토한 후 *Deploy* 를 클릭합니다. 프로젝트에 Gateway가 없어 관리형 라우터가 준비되지 않은 상태로 남아 있으면 <<recover-local-nemotron-kr,Nemotron 배포 복구>>를 따릅니다.
+
+[discrete]
+==== 로컬 배포 확인
+
+두 모델 워크로드가 모두 준비될 때까지 기다립니다. Pod가 `Pending` 상태이면 OpenShift 콘솔의 *Workloads → Pods* 에서 스케줄링 이벤트를 확인합니다. 이벤트에 노드 셀렉터 또는 taint 불일치가 보고되면 하드웨어 프로필과 GPU 노드 배치를 확인합니다.
+
+Nemotron 런타임 인수를 변경한 후 기존 레플리카가 GPU를 계속 점유하여 대체 Pod가 대기 상태로 남아 있으면 <<recover-local-nemotron-kr,Nemotron 배포 복구>>를 따릅니다.
+
+Nemotron `LLMInferenceService` 이름을 기록합니다. 이 단일 노드 구성에서 모델 기본 URL은 `https://<deployment>-kserve-workload-svc.<project>.svc.cluster.local:8000` 형식입니다. 스크립트는 서빙 ID를 읽고 해당 Service를 사용합니다. https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/deploying_models/deploying_models[OpenShift AI 배포 가이드]를 참고하십시오.
 ====
+
+=== 옵션 B · 강사의 Nemotron 엔드포인트 사용
+
+강사가 공유 Nemotron 배포를 제공하거나 프로젝트에 안전 모델용 GPU가 없을 때 이 경로를 사용합니다. 아래 단계를 펼쳐 엔드포인트 정보를 수집합니다.
+
+.옵션 B 연결 정보 보기
+[%collapsible]
+====
+강사에게 공유 분류기의 HTTPS 모델 기본 URL과 서빙 모델 ID를 요청합니다. 예를 들어 `https://llama-31-nemotron-safety-guard-kserve-workload-svc.safety-models.svc.cluster.local:8000` 과 `llama-31-nemotron-safety-guard` 를 사용합니다. URL에는 `/v1` 이 포함될 수 있습니다. 공유 모델 Service는 본인 프로젝트의 NeMo Pod에서 오는 호출을 허용해야 합니다. 표준 실습에서는 별도의 모델 토큰 없이 요청을 허용하는 내부 분류기 Service를 사용합니다.
+
+단계 2.3에서 본인의 채팅 배포 이름과 함께 이 값을 사용합니다. 단계 2.5에서는 공유 분류기를 호출하는 정책을 본인의 NeMo 서비스에 등록합니다.
+====
+
+[#open-web-terminal-kr]
+== 단계 2.2 · Web Terminal 열기
+
+*OpenShift Web Terminal* 을 사용하여 `.env` 줄을 생성합니다. 단계 2.4에서는 JupyterLab 안의 *Workbench Terminal* 을 사용하여 노트북이 실행되는 체크아웃에 해당 줄을 저장합니다.
+
+OpenShift 콘솔에서 상단 바(masthead)의 *>_* 아이콘을 선택합니다. Web Terminal은 `openshift-terminal` 프로젝트에서 열릴 수 있습니다.
+
+image::setup-open-web-terminal.png[Web Terminal이 열린 OpenShift 콘솔,link=self]
+
+[#generate-connection-settings-kr]
+== 단계 2.3 · 모델 연결 설정 생성
+
+워크숍 계정으로 {workshop-repo}/blob/{workshop-ref}/scripts/generate-guardrails-env.sh[연결 스크립트,window=_blank]를 실행합니다. 스크립트는 배포된 모델 정보를 읽고 Workbench 노트북용 설정을 출력합니다. 단계 2.4에서 이 설정을 저장하고 단계 2.5에서 정책을 등록합니다.
+
+채팅 모델이 API URL로 제공되는 경우 모델 설정은 <<connect-custom-chat-kr,사용자 지정 채팅 API 연결>>을 따릅니다.
+
+[source,bash,role="execute",subs="attributes+"]
+----
+(
+  set -o pipefail
+  curl -fsSL "https://raw.githubusercontent.com/hyogrin/rhoai-ai-safety-workshop/{workshop-ref}/scripts/generate-guardrails-env.sh" |
+    bash
+)
+----
+
+프로젝트, NeMo 리소스 이름, 채팅 배포 이름을 입력합니다. 대괄호 안에 표시된 기본값을 사용하려면 *Enter* 를 누릅니다. Nemotron 프롬프트에서는 선택한 옵션에 맞는 값을 입력합니다.
+
+* *옵션 A* · 본인의 Nemotron `LLMInferenceService` 이름을 입력합니다. 스크립트는 배포가 준비되었는지 확인하고 서빙 ID와 내부 Service를 읽습니다.
+* *옵션 B* · 강사의 HTTPS 모델 기본 URL을 입력한 후 서빙 모델 ID를 입력합니다. 노트북은 이 값을 사용하여 공유 분류기 호출을 구성합니다.
+
+=== 생성된 설정 복사
+
+`# BEGIN .env` 와 `# END .env` 사이의 할당문을 복사합니다. 이 옵션 B 예시는 본인 프로젝트의 채팅 모델과 강사의 공유 Nemotron 모델을 결합합니다. 옵션 A는 본인 Nemotron의 내부 URL과 배포 리소스 이름을 출력합니다.
+
+[source,properties]
+----
+# BEGIN .env
+GUARDRAILS_NAMESPACE='user2'
+GUARDRAILS_SERVICE='nemoguardrails'
+MODEL_NAME='redhataigemma-4-e4b-it'
+MODEL_ENDPOINT='https://redhataigemma-4-e4b-it-kserve-workload-svc.user2.svc.cluster.local:8000'
+CONTENT_SAFETY_MODEL='llama-31-nemotron-safety-guard'
+CONTENT_SAFETY_ENDPOINT='https://llama-31-nemotron-safety-guard-kserve-workload-svc.safety-models.svc.cluster.local:8000'
+CONTENT_SAFETY_DEPLOYMENT=''
+# END .env
+----
+
+생성된 줄에는 모델 연결 설정이 포함됩니다. 노트북은 Workbench의 활성 OpenShift CLI 세션을 사용하여 정책을 등록합니다.
+
+[#save-workbench-env-kr]
+== 단계 2.4 · Workbench에 설정 저장
+
+. Showroom에서 *Workbench* 탭을 선택합니다. JupyterLab의 Launcher에서 *Terminal* 을 열거나 *File → New → Terminal* 을 선택합니다.
+. Workbench Terminal에서 체크아웃 루트의 `.env` 를 엽니다.
++
+[source,bash,role="execute"]
+----
+cd /opt/app-root/src/rhoai-ai-safety-workshop
+umask 077
+vi .env
+----
+. 생성된 블록의 키에 대한 기존 할당문이 있으면 바꿉니다. 새로 추가하려면 `Esc` 를 누른 후 `G` 와 `o` 를 눌러 파일 끝에서 입력을 시작합니다. 단계 2.3의 할당문을 붙여 넣습니다. 기존 피자 모델 설정은 유지합니다. `Esc` 를 누르고 `:wq` 를 입력한 후 *Enter* 를 눌러 저장하고 종료합니다.
++
+결과가 어떤 모습이어야 하는지 확실하지 않으면 아래 예시와 비교합니다.
++
+.완전히 동작하는 `.env` 예시 (옵션 A)
+[%collapsible]
+====
+모든 Part 2 노트북이 성공적으로 실행된 Workbench의 전체 `rhoai-ai-safety-workshop/.env` 입니다. 참가자 `user2` 는 옵션 A를 사용했으며, 채팅 모델과 Nemotron이 모두 본인 프로젝트에 있습니다. 본인의 파일도 동일한 세 그룹으로 구성되며, 사용자 이름, 클러스터 도메인, 모델 이름만 다릅니다. 토큰은 마스킹되어 있습니다.
+
+[source,properties]
+----
+# 1. Written by Web Terminal Setup. Keep these lines for Part 1.
+WORKSHOP_NAMESPACE="user2"
+OPEN_SHELL_NAMESPACE="pizza-shell-user2"
+SANDBOX_NAME="pizza-order"
+OPEN_SHELL_CLI="/opt/app-root/src/rhoai-ai-safety-workshop/.workshop/bin/0.1.9/x86_64-unknown-linux-musl/openshell"
+WORKSHOP_CLUSTER_API="https://172.30.0.1:443"
+PIZZA_MODEL_SERVICE=""
+PIZZA_MAAS_SUBSCRIPTION=""
+PIZZA_MODEL_URL="https://maas.apps.<cluster-domain>/user2/redhataigemma-4-e4b-it/v1/chat/completions"
+PIZZA_MODEL="redhataigemma-4-e4b-it"
+PIZZA_MODEL_TOKEN="sk-oai-****************"
+
+# 2. Pasted from the Step 2.3 output.
+GUARDRAILS_NAMESPACE='user2'
+GUARDRAILS_SERVICE='nemoguardrails'
+MODEL_NAME='redhataigemma-4-e4b-it'
+MODEL_ENDPOINT='https://redhataigemma-4-e4b-it-kserve-workload-svc.user2.svc.cluster.local:8000'
+CONTENT_SAFETY_MODEL='llama-31-nemotron-safety-guard'
+CONTENT_SAFETY_ENDPOINT='https://llama-31-nemotron-safety-guard-kserve-workload-svc.user2.svc.cluster.local:8000'
+CONTENT_SAFETY_DEPLOYMENT='llama-31-nemotron-safety-guard'
+
+# 3. Added by 05_guardrail_setup.ipynb after the policies are registered. Do not add these yourself.
+GUARDRAILS_ROUTE='https://nemoguardrails-user2.apps.<cluster-domain>'
+GUARDRAILS_MODEL='redhataigemma-4-e4b-it'
+GUARDRAILS_SAFETY_MODEL='llama-31-nemotron-safety-guard'
+----
+
+* 그룹 2는 포트 `8000` 의 내부 `svc.cluster.local` 주소를 사용합니다. NeMo가 클러스터 내부에서 모델을 호출하므로 공개 모델 URL이 아닙니다.
+* 옵션 B에서는 `CONTENT_SAFETY_ENDPOINT` 가 `...safety-models.svc.cluster.local:8000` 과 같은 강사의 Service를 가리키며, `CONTENT_SAFETY_DEPLOYMENT` 는 비어 있습니다.
+* 채팅 모델에 API 키가 필요한 경우 그룹 2에 `MODEL_API_KEY_SECRET` 도 포함됩니다. <<connect-custom-chat-kr,사용자 지정 채팅 API 연결>>을 참고하십시오.
+* 그룹 3은 설정 노트북에서 *4. Verify the rollout and save the connection* 을 실행한 후에만 나타납니다.
+====
+. 저장된 값을 확인합니다. 같은 디렉터리에서 Part 2 설정을 출력합니다.
++
+[source,bash,role="execute"]
+----
+grep -E '^(GUARDRAILS_NAMESPACE|GUARDRAILS_SERVICE|MODEL_NAME|MODEL_ENDPOINT|MODEL_API_KEY_SECRET|CONTENT_SAFETY_MODEL|CONTENT_SAFETY_ENDPOINT|CONTENT_SAFETY_DEPLOYMENT)=' .env
+----
++
+각 설정이 한 번만 나타나고 본인의 사용자 이름과 모델 이름을 사용하는지 확인합니다. 옵션 A의 경우 출력은 `user2` 에 대한 다음 예시와 같습니다.
++
+[source,properties]
+----
+GUARDRAILS_NAMESPACE='user2'
+GUARDRAILS_SERVICE='nemoguardrails'
+MODEL_NAME='redhataigemma-4-e4b-it'
+MODEL_ENDPOINT='https://redhataigemma-4-e4b-it-kserve-workload-svc.user2.svc.cluster.local:8000'
+CONTENT_SAFETY_MODEL='llama-31-nemotron-safety-guard'
+CONTENT_SAFETY_ENDPOINT='https://llama-31-nemotron-safety-guard-kserve-workload-svc.user2.svc.cluster.local:8000'
+CONTENT_SAFETY_DEPLOYMENT='llama-31-nemotron-safety-guard'
+----
++
+* *옵션 B.* `CONTENT_SAFETY_ENDPOINT` 에 `...safety-models.svc.cluster.local:8000` 과 같은 강사의 Service가 표시되며, `CONTENT_SAFETY_DEPLOYMENT=''` 는 비어 있습니다.
+* *사용자 지정 채팅 API.* 출력에 `MODEL_API_KEY_SECRET` 도 포함됩니다.
+* 설정이 누락되었거나 두 번 나타나면 정책을 등록하기 전에 `.env` 를 다시 열어 수정합니다.
+
+노트북은 체크아웃 루트에서 `.env` 를 읽습니다. 체크아웃이 없으면 xref:kr/setup.adoc[공통 워크숍 설정]을 완료한 후 이 단계로 돌아옵니다. 독립형 Workbench에서는 생성된 설정을 체크아웃의 `.env` 에 추가합니다.
+
+[#register-policies-notebook-kr]
+== 단계 2.5 · Jupyter 노트북에서 정책 등록
+
+설정 노트북은 Workbench의 OpenShift CLI를 사용하여 본인 프로젝트에 NeMo 정책을 생성합니다. 먼저 해당 세션을 확인한 후 노트북을 실행합니다.
+
+[#workbench-oc-login-kr]
+=== OpenShift 세션 확인
+
+. Workbench Terminal에서 활성 사용자를 확인합니다.
++
+[source,bash,role="execute"]
+----
+oc whoami
+----
++
+`user2` 와 같이 할당된 사용자 이름이 출력되면 세션이 준비된 것이므로 다음 단계를 건너뛸 수 있습니다. `Unauthorized`, 다른 사용자 이름, 또는 `system:serviceaccount:...` ID가 표시되면 참가자 계정으로 로그인합니다. JupyterLab 로그인은 Workbench를 여는 것이며, CLI는 별도의 세션을 사용합니다.
+. 이미 참가자 계정으로 실행 중인 OpenShift Web Terminal에서 토큰을 가져옵니다.
++
+[source,bash,role="execute"]
+----
+oc whoami -t
+----
++
+출력된 `sha256~...` 토큰을 복사합니다. 그런 다음 Workbench Terminal에서 로그인하고 숨김 프롬프트에 토큰을 붙여 넣습니다. `\https://kubernetes.default.svc` 는 모든 Pod 내부에서 사용하는 API 서버 주소이고 인증서 파일은 모든 Workbench에 마운트되어 있으므로, 이 명령은 모든 클러스터에서 수정 없이 동작합니다.
++
+[source,bash,role="execute"]
+----
+read -rsp 'OpenShift token: ' openshift_token && printf '\n'
+oc login --server=https://kubernetes.default.svc \
+  --certificate-authority=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt \
+  --token="$openshift_token"
+unset openshift_token
+oc whoami
+----
++
+`oc whoami` 가 할당된 사용자 이름을 출력하면 계속 진행합니다. 노트북은 이 CLI 세션을 사용합니다.
+
+[#register-policies-kr]
+=== 정책 등록
+
+JupyterLab에서 `notebooks/05_guardrail_setup.ipynb` 를 열고 *Python 3.12 (compulsory pizza)* 를 선택합니다. 정책을 적용하기 전에 검토할 수 있도록 셀을 하나씩 실행합니다. OpenShift 계정에는 본인 프로젝트에서 `NemoGuardrails` 와 정책 ConfigMap을 생성하거나 업데이트할 수 있는 권한이 필요합니다.
+
+. *1. Review your model connections* 에서 대상 NeMo 프로젝트와 채팅 및 안전 엔드포인트를 확인합니다. 이 값은 NeMo가 생성 요청과 분류 요청을 보내는 위치를 나타냅니다.
+. *2. Compare and register the baseline and standard policies* 에서 출력된 입력 검사와 출력 검사를 비교합니다. 표준 정책은 정규식 및 민감 데이터 검사에 Nemotron 분류를 추가합니다. 등록 셀을 실행하고 *Regex baseline* 과 *Standard Nemotron* 이 표시되는지 확인합니다.
+. *3. Add Korean few-shot examples* 에서 레이블이 지정된 예시를 읽고 few-shot 정책을 등록합니다. 모듈 3에서 동일한 프롬프트에 대한 표준 정책과 few-shot 정책의 응답을 비교합니다.
+. *4. Verify the rollout and save the connection* 에서 NeMo가 세 가지 정책을 모두 로드할 때까지 기다립니다. 이 셀은 다음 노트북이 연결할 수 있도록 NeMo URL과 서빙 모델 ID를 `.env` 에 저장합니다.
+
+image::guardrail-02-policy-registration.png[설정 노트북이 정규식 기준선과 두 Nemotron 정책을 등록하고 세 정책이 모두 준비되었음을 확인하는 화면,link=self]
+
+xref:kr/guardrail-03.adoc[모듈 3 · 정규식 테스트 및 Nemotron 프롬프트 수정]으로 계속 진행합니다. 모듈 3은 NeMo 서비스에 대한 노트북 연결을 확인하는 것으로 시작합니다.
+
+[#optional-custom-chat-kr]
+== 선택 사항 · 사용자 지정 채팅 API 연결
+
+[TIP]
+.알고 계셨습니까?
+====
+NeMo는 Models-as-a-Service(MaaS) 엔드포인트나 다른 OpenAI 호환 API처럼 본인 프로젝트 외부에서 호스팅되는 모델로도 채팅 요청을 보낼 수 있습니다. 기본 경로는 본인 프로젝트에 배포된 채팅 모델을 사용하므로 이 내용을 건너뛰고 xref:kr/guardrail-03.adoc[모듈 3]으로 계속 진행해도 됩니다.
+====
+
+.사용자 지정 채팅 API 연결 방법 알아보기
+[%collapsible]
+====
+[discrete]
+=== NeMo가 외부 채팅 모델에 접근하는 방식
+
+NeMo Guardrails는 본인 프로젝트에서 Pod로 실행됩니다. 요청이 입력 레일(input rails)을 통과하면 해당 Pod가 직접 채팅 모델을 호출합니다. 노트북은 정책을 등록한 후 NeMo Route와 통신할 뿐입니다. 따라서 NeMo가 외부 모델에 접근하려면 다음 세 가지가 필요합니다.
+
+* *기본 URL* (`MODEL_ENDPOINT`). `/v1` 로 끝나는 OpenAI 호환 API 루트입니다. NeMo는 여기에 `/chat/completions` 를 붙입니다.
+* *서빙 모델 ID* (`MODEL_NAME`). API가 `/v1/models` 에 나열하는 정확한 ID입니다. MaaS ID에는 `publishers/<model-project>/models/<model>` 과 같은 경로가 포함되는 경우가 많습니다.
+* *API 키* (`MODEL_API_KEY_SECRET`). 키 자체가 아니라 NeMo 프로젝트에 있는 Secret의 *이름* 입니다. 설정 노트북은 이 Secret을 NeMo Deployment에 환경 변수로 추가하고, NeMo는 각 채팅 요청에 키를 함께 보냅니다. 키는 `.env`, 노트북, 정책 ConfigMap 어디에도 나타나지 않습니다.
+
+NeMo Route에 대한 본인의 요청은 여전히 OpenShift 세션으로 인증됩니다. API 키는 NeMo와 채팅 모델 사이에서만 사용됩니다.
+
+[discrete#connect-custom-chat-kr]
+=== 사용자 지정 채팅 API 연결
+
+xref:#workbench-oc-login-kr[OpenShift 세션을 확인]한 후 Workbench Terminal에서 다음 명령을 실행합니다.
+
+. 기본 URL을 저장하고 숨김 프롬프트에서 API 키를 입력합니다. 예시 URL을 본인 채팅 API의 기본 URL로 바꿉니다. MaaS 모델 URL은 `https://maas.apps.<cluster-domain>/<model-project>/<model>/v1` 형식입니다.
++
+[source,bash]
+----
+CHAT_BASE_URL="https://maas.apps.<cluster-domain>/<model-project>/<model>/v1"
+read -rsp 'Chat API key: ' CHAT_API_KEY && printf '\n'
+----
+. 서빙 모델 ID 목록을 조회하고 `MODEL_NAME` 에 사용할 ID를 복사합니다.
++
+[source,bash]
+----
+curl -s -H "Authorization: Bearer $CHAT_API_KEY" "$CHAT_BASE_URL/models" |
+  python3 -c 'import json, sys; [print(m["id"]) for m in json.load(sys.stdin)["data"]]'
+----
+. 사용자 이름으로 된 NeMo 프로젝트의 Secret에 키를 저장한 후 셸에서 키를 제거합니다.
++
+[source,bash]
+----
+oc -n "$(oc whoami)" create secret generic chat-api-key --from-literal=api-key="$CHAT_API_KEY"
+unset CHAT_API_KEY
+----
+. `rhoai-ai-safety-workshop` 루트의 `.env` 를 열고 그룹 2의 채팅 모델 줄을 설정합니다. `GUARDRAILS_NAMESPACE`, `GUARDRAILS_SERVICE`, 그리고 선택한 Nemotron 옵션의 `CONTENT_SAFETY_*` 줄은 유지합니다.
++
+[source,properties]
+----
+MODEL_NAME='publishers/<model-project>/models/<model>'
+MODEL_ENDPOINT='https://maas.apps.<cluster-domain>/<model-project>/<model>/v1'
+MODEL_API_KEY_SECRET='chat-api-key'
+----
+. 강사의 Nemotron을 사용하는 경우 `CONTENT_SAFETY_ENDPOINT` 를 해당 HTTPS 모델 기본 URL로, `CONTENT_SAFETY_MODEL` 을 서빙 ID로 설정합니다. 이 값을 통해 NeMo 정책이 공유 분류기를 호출하고, 노트북은 해당 배포를 강사의 관리 하에 그대로 둡니다.
+. 단계 2.5의 <<register-policies-kr,정책 등록>>에서 계속 진행합니다. 노트북은 키 Secret을 NeMo에 추가하고, 채팅 모델로 정책을 등록하며, NeMo Route를 저장합니다.
+====
+
+[#recover-local-nemotron-kr]
+== 문제 해결 · Nemotron 배포 복구
+
+이 절차는 본인이 관리하는 Nemotron 배포가 준비되지 않은 상태로 남아 있을 때만 사용합니다. *Python 3.12 (compulsory pizza)* 커널로 `notebooks/05_guardrail_setup.ipynb` 를 사용합니다.
+
+
+. 로컬 Nemotron 배포 상태와 Pod 이벤트를 확인합니다. 관리형 라우터로 인해 차단된 내부 전용 배포나, 이전 단일 레플리카가 점유한 GPU를 기다리는 대체 Pod의 경우 노트북을 사용합니다.
+. 저장소의 `.env` 에서 `CONTENT_SAFETY_DEPLOYMENT` 를 본인 프로젝트의 Nemotron 리소스 이름으로 설정합니다. `.env` 에 채팅 모델이 없으면 첫 번째 셀이 구성을 로드할 수 있도록 `MODEL_NAME` 을 서빙 ID로 설정합니다.
+. *1. Review your model connections* 아래의 코드 셀을 실행하여 설정을 읽습니다. 그런 다음 *Optional. Recover a Nemotron deployment in your project* 를 열고 `repair_local_workload = True` 로 설정한 후 해당 셀을 실행합니다. 이 셀은 8,192 토큰 컨텍스트 제한을 적용하고 관리형 라우터를 제거하므로, NeMo가 외부 Gateway 없이 내부 Service를 사용할 수 있습니다. Pod 이벤트에서 이전 단일 레플리카가 여전히 GPU를 점유하고 있음이 확인되면 `restart_single_replica = True` 도 설정하여 짧은 재시작으로 GPU를 해제합니다.
+. 모델이 `Ready` 가 되면 <<generate-connection-settings-kr,단계 2.3>>에서 다시 시작하거나, 해당 경로를 사용하는 경우 <<connect-custom-chat-kr,사용자 지정 채팅 API 연결>>로 돌아갑니다.

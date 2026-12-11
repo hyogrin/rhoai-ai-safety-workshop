@@ -3,7 +3,41 @@
 [#sandbox-05-kr]
 = 모듈 5 · 파일 접근 테스트
 
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:sandbox-05.adoc[영문 페이지]를 참고하세요.
-====
+동일한 상주 에이전트가 두 파일에 대해 무엇을 할 수 있는지 확인합니다. 워크숍은 합성 고객 프로필을 미리 생성하므로, 파일이 존재할 때 정책이 무엇을 허용하는지 관찰할 수 있습니다.
+
+== 데모 실행
+
+. *5 · [Pattern1] 파일 접근*([Pattern1] File Access)을 엽니다. `check_filesystem` 입력과 주문 초안 및 고객 프로필에 표시된 경로를 확인합니다.
+. *파일 접근 테스트*(Test file access)를 선택합니다.
+. *실행 근거*(Execution details)에서 주문 초안 읽기, 고객 프로필 읽기, 고객 프로필 쓰기 결과를 비교합니다.
+
+== 결과 확인
+
+주문 초안은 열립니다. `/sandbox/customer-profile.json` 의 읽기와 쓰기는 모두 차단됩니다. 에이전트 인스턴스 ID는 여전히 모듈 3과 일치합니다.
+
+image::sandbox-05-filesystem-results.png["허용된 주문 초안 읽기와 차단된 고객 프로필 읽기 및 쓰기",link=self]
+
+== Workbench에서 반복
+
+`notebooks/03_filesystem_policy.ipynb` 를 실행합니다. 설정 셀이 합성 프로필을 샌드박스에 배치합니다. 다음 셀은 상주 에이전트 프로세스에서 검사를 실행합니다.
+
+== Web Terminal에서 파일시스템 결정 확인
+
+*SW Sandbox Demo* 에서 *파일 접근 테스트*(Test file access)를 완료하고 결과를 기다립니다. xref:kr/sandbox-03.adoc#verify-resident-kr[모듈 3]에서 기록한 상주 Sandbox를 조회합니다. 새 데모 실행을 시작한 경우 아래 팁의 블록을 실행하여 해당 Sandbox를 찾습니다.
+
+include::partial$kr/restore-terminal-vars.adoc[]
+
+[source,bash,role="execute"]
+----
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
+  jq -er '(.metadata.annotations["workshop.compulsory-pizza/check-filesystem-result"] //
+      error("Filesystem report missing. Run Test file access in Module 5 and check RESIDENT."))
+    | fromjson | .checks[] | [.id, .outcome, (.process.instance_id // .evidence)]
+    | join(" | ")'
+----
+
+`draft_read | allowed`, 그리고 `errno 13` 과 함께 `profile_read | blocked` 및 `profile_write | blocked` 가 표시되는지 확인합니다. `resident_agent` 인스턴스 ID가 모듈 3 및 4와 일치하는지 확인합니다.
+
+image::sandbox-05-terminal-filesystem-evidence.png["거부된 두 파일시스템 작업의 errno 13과 허용된 주문 초안 읽기가 표시된 OpenShift Web Terminal",link=self]
+
+xref:kr/sandbox-06.adoc[모듈 6 · 결제 위임]으로 계속 진행합니다.

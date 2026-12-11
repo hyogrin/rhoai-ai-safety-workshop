@@ -1,9 +1,59 @@
 :imagesdir: ../../assets/images
 
 [#sandbox-06-kr]
-= 모듈 6 · 체크아웃 위임
+= 모듈 6 · 결제 위임
 
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:sandbox-06.adoc[영문 페이지]를 참고하세요.
-====
+패턴 2는 위임된 각 작업에 전용 임시 OpenShell 샌드박스를 제공합니다. 이 모듈의 두 테스트는 피자 서비스의 `POST /checkout` 을 허용하는 동일한 정책을 사용합니다.
+
+== 허용된 결과 확인
+
+. *6 · [Pattern2] 결제 위임*([Pattern2] Delegate Checkout)을 엽니다. `checkout_approved` 입력을 확인하고, 품목과 데모 카드 참조를 모듈 2의 승인 내용과 비교합니다.
+. *결제 작업 위임*(Delegate checkout)을 선택합니다. 반환된 영수증을 호스트 영수증과 비교하고 임시 에이전트(Temp Agent)의 샌드박스 이름을 기록합니다.
+
+image::sandbox-06-checkout-result.png["작업 입력, 영수증, 샌드박스 삭제 결과가 표시된 Delegate approved pizza checkout 패널",link=self]
+
+== 차단된 결과 확인
+
+. *여행 서비스 연결 시도*(Try the travel service)에서 `probe_travel_connection` 입력과 `GET /healthz` 대상을 확인합니다.
+. *여행 연결 차단 테스트*(Test travel denial)를 선택합니다. 새 임시 에이전트가 모듈 2에서 호스트가 여행 서비스에 도달했던 것과 동일한 상태 확인 요청을 보냅니다.
+. 결과에 *차단*(Blocked)과 `Permission denied` 가 표시되는지 확인합니다. 이 임시 샌드박스도 삭제되었는지 확인합니다.
+
+image::sandbox-06-travel-denied.png["GET /healthz 요청, 차단 결과, 샌드박스 삭제가 표시된 여행 서비스 확인 패널",link=self]
+
+== Workbench에서 반복
+
+`notebooks/04_policy_update.ipynb` 를 열고 *Test the travel connection under the checkout policy* 까지 실행합니다. 다음 모듈을 위해 노트북을 열어 둡니다.
+
+[#verify-temporary-cleanup-kr]
+== Web Terminal에서 위임된 결제와 정리 확인
+
+*SW Sandbox Demo* 에서 *결제 작업 위임*(Delegate checkout)과 *여행 연결 차단 테스트*(Test travel denial)를 완료합니다. xref:kr/sandbox-03.adoc#verify-resident-kr[모듈 3]에서 기록한 상주 Sandbox에서 두 보고서를 조회합니다.
+
+include::partial$kr/restore-terminal-vars.adoc[]
+
+[source,bash,role="execute"]
+----
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
+  jq -er '.metadata.annotations
+    | (.["workshop.compulsory-pizza/update-network-result"] //
+       error("Checkout report missing. Run Delegate checkout in Module 6.")),
+      (.["workshop.compulsory-pizza/check-delegated-travel-result"] //
+       error("Travel report missing. Run Test travel denial in Module 6."))
+    | fromjson | .checks[] | select(.id != "temporary_agent")
+    | [.id, .outcome, .receipt, .evidence] | map(select(. != null)) | join(" | ")'
+----
+
+결제가 승인된 영수증을 반환했고 두 번째 작업에 네트워크 거부가 기록되었는지 확인합니다. `deleted` 행에서 두 개의 `task-...` 이름을 복사하여 아래의 결제 및 여행 자리 표시자를 바꿉니다. `default--` 접두사는 그대로 둡니다.
+
+[source,bash]
+----
+oc -n "$SHELL_NAMESPACE" get \
+  "$SANDBOX_KIND/default--task-CHECKOUT_ID" "pod/default--task-CHECKOUT_ID" \
+  "$SANDBOX_KIND/default--task-TRAVEL_ID" "pod/default--task-TRAVEL_ID"
+----
+
+각 Sandbox와 Pod에 대해 `NotFound` 가 표시되어야 합니다. 작업 보고서는 초기화될 때까지 상주 Sandbox에 남아 있습니다.
+
+image::sandbox-06-terminal-checkout-evidence.png["위임된 두 네트워크 결과와 해당 Sandbox 및 Pod가 없음을 확인하는 OpenShift Web Terminal",link=self]
+
+xref:kr/sandbox-07.adoc[모듈 7 · 파일 읽기 위임]으로 계속 진행합니다.

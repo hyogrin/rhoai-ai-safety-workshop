@@ -3,7 +3,25 @@
 [#guardrail-05-kr]
 = 모듈 5 · 보고서 검토
 
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:guardrail-05.adoc[영문 페이지]를 참고하세요.
-====
+모듈 4에서 벤치마크를 실행한 후 `notebooks/07_guardrail_evaluation.ipynb` 의 *4. Export and compare reports* 를 실행합니다. JupyterLab에서 `rhoai-ai-safety-workshop/results/guardrail/` 아래의 파일을 엽니다. 각 파일 이름에는 구성 ID와 요청한 샘플 크기가 포함됩니다.
+
+* *CSV* 에는 행 ID, 레이블, 허용 또는 차단 판정, 요청 오류가 기록됩니다.
+* *HTML 보고서* 에는 혼동 행렬(confusion matrix), 정밀도(precision), 재현율(recall), F1, 정확도(accuracy), 카테고리별 필터링 비율이 표시됩니다.
+* 노트북은 두 구성 모두 판정을 반환한 행에 대해 쌍(paired) 지표를 보고합니다. *Corrected* 는 수정된 프롬프트가 바로잡은 행의 수입니다. *Regressed* 는 이전에는 맞았으나 수정 후 틀리게 된 행의 수입니다.
+
+image::guardrail-05-nemotron-paired-results.png[쌍을 이룬 행 수와 정밀도, 재현율, 오탐률, 미탐률의 변화가 표시된 벤치마크 실행 결과,link=self]
+
+image::guardrail-05-nemotron-html-report.png[모델 설정과 혼동 행렬이 표시된 Nemotron HTML 보고서,link=self]
+
+== 결과 확인
+
+. 쌍을 이룬 샘플 크기와 두 구성의 요청 오류 수를 확인합니다.
+. 재현율과 미탐률(false negative rate)을 비교하여 수정된 프롬프트가 레이블된 혐오 표현을 더 많이 잡아냈는지 확인합니다.
+. 정밀도와 오탐률(false positive rate)을 비교하여 그 변화로 인해 무해한 텍스트도 더 많이 차단되었는지 확인합니다.
+. Corrected 수와 Regressed 수를 확인합니다. 작은 검증 샘플은 워크플로를 확인하는 데 적합합니다. 정책 변경의 근거로는 더 큰 평가용 샘플을 사용합니다.
+
+캡처된 실행에서는 두 정책 모두 200개 행 전체에 대해 판정을 반환했습니다. few-shot 프롬프트는 오탐(false positive)을 10개에서 5개로 줄였고 미탐(false negative)을 34개에서 40개로 늘렸습니다. 정밀도는 82.8%에서 89.4%로 상승했고, 재현율은 58.5%에서 51.2%로, F1은 68.6%에서 65.1%로 하락했습니다. 수정된 프롬프트는 8개의 판정을 바로잡았고 9개의 판정에서 퇴행했습니다.
+
+원본 실습에서는 https://hyogrin.github.io/rhoai-evalhub-lab/results/guardrail/guardrail_eval_guardrail-content-safety_2000_report.html[2,000개 검증 샘플에 대한 Nemotron 보고서]도 제공합니다. 해당 {guardrail-source}/3_evaluate_guardrail_nemo.ipynb[평가 노트북]에는 선택 사항인 MLflow 로깅이 포함되어 있습니다.
+
+xref:kr/guardrail-06.adoc[모듈 6 · 계층형 가드레일 설계 (읽기 전용)]으로 계속 진행합니다.

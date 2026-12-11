@@ -1,0 +1,19 @@
+[TIP]
+.Web Terminal이 다시 시작되었거나 이름이 비어 있다는 오류로 명령이 실패합니까?
+====
+Web Terminal은 시간 초과 또는 재시작 시 변수를 초기화합니다. 아래 블록을 실행하여 변수를 다시 설정한 후 명령을 다시 실행합니다. 이 블록은 Demo App의 상주 Sandbox를 자동으로 찾습니다.
+
+[source,bash,role="execute"]
+----
+PARTICIPANT=$(oc whoami)
+SETUP_CONFIGMAP="ai-safety-setup-$PARTICIPANT"
+SETUP_NAMESPACE=${WORKSHOP_SETUP_NAMESPACE:-$PARTICIPANT}
+PIZZA_NAMESPACE=$(oc -n "$SETUP_NAMESPACE" get cm "$SETUP_CONFIGMAP" -o jsonpath='{.data.workshopNamespace}')
+SHELL_NAMESPACE=$(oc -n "$SETUP_NAMESPACE" get cm "$SETUP_CONFIGMAP" -o jsonpath='{.data.openshellNamespace}')
+SANDBOX_KIND=sandboxes.agents.x-k8s.io
+RESIDENT=$(oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND" --sort-by=.metadata.creationTimestamp -o name | grep -o 'default--web-.*' | tail -n 1)
+echo "Pizza: $PIZZA_NAMESPACE | OpenShell: $SHELL_NAMESPACE | Resident: ${RESIDENT:-none yet}"
+----
+
+모듈 3에서 *샌드박스 시작*(Start sandbox)을 선택하기 전에는 `Resident: none yet` 이 표시되는 것이 정상입니다.
+====

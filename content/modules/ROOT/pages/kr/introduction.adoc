@@ -3,7 +3,28 @@
 [#introduction-kr]
 = 소개
 
-[NOTE]
+피자 에이전트를 따라가며 두 가지 유형의 안전 제어를 확인합니다. OpenShell은 에이전트 프로세스가 접근할 수 있는 서비스와 파일을 제한합니다. NeMo Guardrails는 모델 엔드포인트를 통해 전송되는 요청과 응답의 내용을 검사합니다. 각 제어는 해당 제어가 적용되는 지점에서 테스트합니다.
+
+== 테스트 내용
+
+* *Part 1 · SW Sandbox* 는 Demo App의 모듈 1–7을 따릅니다. 호스트 기준선(baseline)을 상주 에이전트 및 임시 에이전트 정책과 비교합니다. 동일한 브라우저 세션을 사용하여 승인된 주문을 모든 테스트에 걸쳐 이어갑니다.
+* *Part 2 · Guard Rail* 은 EvalHub 워크숍의 Guardrails Evaluation 모듈을 따릅니다. Workbench에서 정규식 구성과 모델 기반 구성을 비교하고, K-MHaS로 하나의 안전 모델을 평가한 후, CSV 및 HTML 보고서를 검토합니다.
+
+[#prerequisites-kr]
+== 사전 요구 사항
+
+강사가 워크숍 전에 다음 서비스를 준비하고 계정을 할당합니다.
+
+* *OpenShift 및 Red Hat OpenShift AI 3.5*: Web Terminal Operator, 워크숍 계정 이름으로 된 전용 프로젝트, 워크숍 Python 환경과 커널이 포함된 Ready 상태의 Field Source `my-workbench` 가 필요합니다. Workbench는 워크숍 Route와 Hugging Face의 K-MHaS에 외부로 접근할 수 있어야 합니다.
+* *Part 1 서비스*: OpenShift OAuth가 적용된 Demo App, Agent Sandbox 컨트롤러, 본인 계정용 OpenShell 게이트웨이와 모의(mock) 피자 API, 도구 호출(tool calling)을 지원하는 OpenAI 호환 채팅 모델이 포함됩니다.
+* *Part 2 서비스*: TrustyAI Operator, 본인 프로젝트에서 NeMo Guardrails 리소스를 생성할 수 있는 권한, 접근 가능한 채팅 모델이 포함됩니다. 정규식 기준선과 두 가지 Nemotron 프롬프트 구성은 본인의 NeMo 서비스에 직접 등록합니다. GPU 용량이 있으면 Nemotron Safety Guard 8B를 배포하고, 그렇지 않으면 강사가 제공하는 공유 분류기 엔드포인트를 사용합니다.
+* *본인의 자격 증명*: OpenShift 콘솔 계정과 피자 모델에 필요한 개인 API 키가 필요합니다. 강사가 키를 제공하거나 발급 방법을 안내합니다.
+
+[TIP]
 ====
-한국어 번역을 준비 중입니다. 지금은 xref:introduction.adoc[영문 페이지]를 참고하세요.
+스크립트 기반 환경 설정(MaaS 게이트웨이, Operator, 대시보드 기능, DevSpaces 등)은 {field-source-repo}[RHOAI 3.5 Field Source Setup Guide,window=_blank] 저장소를 참고하십시오. 모든 기능을 활성화하려면 {field-source-repo}/blob/main/scripts/field-source-enable-all-features-35.sh[field-source-enable-all-features-35.sh,window=_blank] 스크립트를 실행합니다. 빠른 워크숍 설정은 {field-source-repo}/blob/main/scripts/WORKSHOP-SETUP.md[Workshop Setup Guide,window=_blank]를 따릅니다.
+
+강사는 {field-source-repo}/blob/main/scripts/workshop-prep/README.md#ai-safety-on-red-hat-ai[Field Source 워크숍 준비 단계,window=_blank]를 따르고 `setup_ai_safety_by_users.sh` 를 실행하여 각 참가자의 기존 Workbench에 Python 의존성과 커널을 준비합니다.
 ====
+
+실습을 시작하기 전에 OpenShift Web Terminal에서 xref:kr/setup.adoc[워크숍 설정]을 실행합니다.

@@ -3,7 +3,43 @@
 [#sandbox-03-kr]
 = 모듈 3 · 상주 에이전트 시작
 
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:sandbox-03.adoc[영문 페이지]를 참고하세요.
-====
+OpenShell은 네트워크 및 파일시스템 정책이 적용된 샌드박스 안에서 에이전트 프로세스를 시작합니다. 패턴 1은 요청 사이에도 PizzaAgent를 계속 실행 상태로 유지합니다. 초기 정책은 피자 메뉴 조회와 결제 작업, 그리고 주문 초안의 작업 경로에 대한 접근을 허용합니다.
+
+== 데모 실행
+
+. *3 · [Pattern1] 샌드박스 시작*([Pattern1] Start Sandbox)을 열고 *샌드박스 시작*(Start sandbox)을 선택합니다.
+. *샌드박스 상태*(Sandbox status), *샌드박스 안 Python*(Python in the sandbox), *상주 에이전트 ID와 PID*(Resident agent ID and PID)를 확인합니다.
+. 샌드박스 이름과 인스턴스 ID를 기록합니다. 다음 두 모듈에서는 샌드박스 이름, 인스턴스 ID, PID의 조합으로 프로세스를 식별합니다. PID는 서로 다른 샌드박스에서 중복될 수 있습니다.
+
+== 결과 확인
+
+앱에 샌드박스와 Python 프로세스가 준비되었다고 표시됩니다. 모듈 4와 5에서도 동일한 상주 에이전트 식별 정보가 표시되어야 합니다.
+
+image::sandbox-03-resident-ready.png["상주 샌드박스 이름, 에이전트 인스턴스 ID, PID, 준비 상태",link=self]
+
+== Workbench에서 반복
+
+`notebooks/01_setup.ipynb` 를 실행합니다. 다음 두 실습을 위해 노트북 체크아웃과 상주 샌드박스를 유지합니다.
+
+[#verify-resident-kr]
+== Web Terminal에서 상주 Sandbox 확인
+
+Demo App이 방금 시작한 상주 Sandbox를 조회합니다. 이 명령은 가장 최근의 `default--web-` Sandbox를 찾아 이름을 출력합니다. 출력된 이름이 Demo App의 *샌드박스 상태*(Sandbox status)에 표시된 이름에 `default--` 접두사를 붙인 것과 일치하는지 확인합니다.
+
+include::partial$kr/restore-terminal-vars.adoc[]
+
+[source,bash,role="execute"]
+----
+RESIDENT=$(oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND" --sort-by=.metadata.creationTimestamp -o name | grep -o 'default--web-.*' | tail -n 1)
+echo "Resident: ${RESIDENT:-not found. Select Start sandbox in the Demo App first.}"
+
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" \
+  -o 'custom-columns=SANDBOX:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status'
+oc -n "$SHELL_NAMESPACE" get "pod/$RESIDENT"
+----
+
+Sandbox의 `READY` 열에 `True` 가 표시되고 워크로드 Pod가 `1/1 Running` 인지 확인합니다. 남은 모듈에서 사용할 수 있도록 이 터미널에 `RESIDENT` 를 유지합니다.
+
+image::sandbox-03-terminal-resident-ready.png["실행 중인 상주 Sandbox의 Ready 조건과 실행 중인 에이전트 Pod가 표시된 OpenShift Web Terminal",link=self]
+
+xref:kr/sandbox-04.adoc[모듈 4 · 네트워크 접근 테스트]로 계속 진행합니다.

@@ -3,7 +3,115 @@
 [#setup-kr]
 = 워크숍 설정
 
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:setup.adoc[영문 페이지]를 참고하세요.
-====
+OpenShift Web Terminal에서 모델 연결을 설정한 후 Setup 명령을 실행하여 Demo App을 배포하고 Workbench를 준비합니다. Setup은 OpenShift 사용자 이름을 프로젝트 이름으로 사용합니다. 데모 및 피자 서비스를 해당 프로젝트에 배포하고, `pizza-shell-<username>` 에서 OpenShell 게이트웨이를 시작합니다.
+
+강사가 할당한 Field Source `my-workbench` 와 모델 엔드포인트로 시작합니다. Workbench에는 노트북 커널과 Python 의존성이 이미 설치되어 있습니다. Setup은 데모의 OpenShift 로그인 콜백을 등록합니다.
+
+Web Terminal은 OpenShift 콘솔 세션을 사용하여 리소스를 배포합니다. JupyterLab과 JupyterLab 터미널은 할당된 Workbench에서 실행되며, 노트북은 Workbench의 활성 `oc` 세션을 사용합니다. Setup은 실습 저장소를 Workbench에 복제하고 연결 설정을 `.env` 에 저장합니다.
+
+== 단계 2.1 · Web Terminal 열기
+
+Showroom에 *SW Sandbox Demo* 탭이 이미 표시될 수 있습니다. Setup이 내장 데모용 Route를 생성하므로 먼저 Web Terminal에서 Setup을 실행합니다.
+
+ifdef::openshift_cluster_console_url[]
+. 워크숍 계정으로 {openshift_cluster_console_url}[OpenShift 콘솔,window=_blank]을 엽니다.
+endif::[]
+ifndef::openshift_cluster_console_url[]
+. 워크숍 계정으로 OpenShift 콘솔을 엽니다.
+endif::[]
+. 상단 바(masthead)의 *>_* 아이콘을 클릭하고, 메시지가 표시되면 *Start* 를 선택합니다. 터미널은 `openshift-terminal` 프로젝트에서 열릴 수 있습니다.
++
+.참가자의 OpenShift 콘솔에서 열린 Web Terminal
+image::setup-open-web-terminal.png["상단 바의 Web Terminal 버튼과 그 아래 터미널 프롬프트가 표시된 OpenShift 콘솔",link=self]
+
+[#set-environment-variables-kr]
+== 단계 2.2 · 환경 변수 설정
+
+강사가 제공한 MaaS 기본 URL, 구독 API 키, 서빙 모델 ID를 사용하거나 이전 워크숍에서 배포한 모델의 값을 사용합니다. Demo App은 이 모델을 피자 에이전트에 사용하므로 서빙 런타임이 도구 호출(tool calling)을 지원해야 합니다.
+
+MaaS 기본 URL을 설정합니다.
+
+[source,bash,role="execute"]
+----
+export LLM_BASE_URL="https://maas.apps.<cluster-domain>/<model-project>/<model-deployment>/v1"
+----
+
+서빙 모델 ID를 설정합니다.
+
+[source,bash,role="execute"]
+----
+export LLM_MODEL="<served MaaS model ID>"
+----
+
+MaaS 엔드포인트에서 기본 URL과 모델 ID를 복사합니다. 예를 들어 `user1` 의 Gemma 4 E4B 배포는 기본 URL이 `https://maas.apps.ocp.example.com/user1/redhataigemma-4-e4b-it/v1` 이고 모델 ID가 `publishers/user1/models/redhataigemma-4-e4b-it` 일 수 있습니다. API가 허용하는 정확한 ID를 사용하십시오. Setup은 필요한 경우 `/v1` 을 추가하고, 추론에는 `/v1/chat/completions` 를 사용합니다.
+
+터미널 기록에 남지 않도록 숨김 프롬프트로 API 키를 입력하고 export합니다.
+
+[source,bash,role="execute"]
+----
+read -rsp 'MaaS subscription API key: ' LLM_API_KEY && export LLM_API_KEY; printf '\n'
+----
+
+배포 전에 프로젝트 이름을 저장하고 확인합니다.
+
+[source,bash,role="execute"]
+----
+export NS=$(oc whoami)
+echo "Your project: $NS"
+----
+
+강사가 클러스터에 모델 검색(model discovery)이 구성되어 있다고 확인한 경우, 할당된 `LLMInferenceService` 와 MaaS 구독으로 Setup을 실행할 수 있습니다. 이 실습용으로 제공된 엔드포인트나 키에 연결할 때는 위의 export 값을 사용합니다.
+
+[#run-setup-kr]
+== 단계 2.3 · 배포 스크립트 실행
+
+동일한 OpenShift Web Terminal에서 아래 명령을 실행합니다. 스크립트는 `oc whoami` 로 프로젝트를 감지하고 다음 단계를 수행합니다.
+
+. 할당된 네임스페이스에 피자 서비스, OpenShell 게이트웨이, Demo App을 배포하거나 업데이트합니다.
+. HTTPS Route를 생성하고 OpenShift 로그인 콜백을 등록합니다. Demo App 백엔드는 프로젝트의 Secret에 저장된 채팅 엔드포인트, 모델 ID, API 키를 사용합니다.
+. Workbench 체크아웃을 준비하고 연결 설정을 저장소의 `.env` 에 기록합니다. 모델 API 키를 제공한 경우 Setup이 해당 연결을 테스트합니다.
+
+[source,bash,role="execute",subs="attributes+"]
+----
+(
+  set -o pipefail
+  curl -fsSL "https://raw.githubusercontent.com/hyogrin/rhoai-ai-safety-workshop/{workshop-ref}/scripts/setup-workshop.sh" |
+    bash -s -- "{workshop-ref}"
+)
+----
+
+== 단계 2.4 · 결과 확인
+
+`Setup complete` 가 표시될 때까지 기다립니다. Setup은 프로젝트의 Deployment와 Route를 확인하고 Demo App 링크를 출력합니다. 모델 API 키를 제공한 경우 `Pizza model: connection ready.` 도 확인합니다.
+
+.배포 성공 후 Web Terminal의 Setup 출력
+image::setup/img-pizza-deployment.png["compulsory-pizza 및 ai-safety-demo Helm 릴리스 배포, Workbench 준비, Pizza model 연결 준비, Setup complete, Demo App URL이 표시된 Web Terminal",link=self]
+
+프로젝트에 다른 워크숍의 Pod가 함께 있을 수 있으므로 워크숍 구성 요소를 이름으로 확인합니다. 아래 명령을 실행하고 다음 사항을 확인합니다.
+
+* Demo App, 백엔드, 세 가지 피자 서비스가 각각 `1/1` ready 상태입니다.
+* `demo-app` Route에 본인의 Demo App 호스트가 표시됩니다.
+* `pizza-shell-<username>` 의 `openshell` 게이트웨이가 `1/1` ready 상태입니다.
+
+[source,bash,role="execute"]
+----
+oc -n "$NS" get deployment demo-app backend compulsory-pizza-menu compulsory-pizza-checkout compulsory-pizza-travel; oc -n "$NS" get route demo-app; oc -n "pizza-shell-$NS" get statefulset openshell
+----
+
+.참가자 프로젝트의 워크숍 Deployment, Demo App Route, OpenShell 게이트웨이
+image::setup/img-verify-deployments.png["다섯 개의 워크숍 Deployment가 1/1, 참가자 호스트가 표시된 demo-app Route, 1/1 상태의 openshell StatefulSet이 표시된 Web Terminal",link=self]
+
+* *SW Sandbox Demo* 를 선택하여 Showroom 안에서 데모를 엽니다. Setup이 출력한 URL을 직접 열 수도 있습니다. 메시지가 표시되면 워크숍 계정으로 로그인하고, 언어 선택기 옆에 표시된 사용자 이름을 확인합니다. 가이드의 레이블과 동일하게 진행하려면 *한국어* 를 선택합니다. 화면 캡처는 영문 UI 기준이므로 가이드에서는 각 레이블의 영문 이름을 괄호 안에 함께 표기합니다.
+* *Workbench* 를 열고 `rhoai-ai-safety-workshop/notebooks/` 로 이동합니다. 노트북을 열 때 *Python 3.12 (compulsory pizza)* 커널을 선택합니다. Setup 중에 JupyterLab이 이미 열려 있었다면 새로 고침합니다.
+* OpenShift에 접근하는 노트북을 실행하기 전에 xref:kr/guardrail-02.adoc#workbench-oc-login-kr[Workbench Terminal에서 `oc` 세션을 확인]합니다. MaaS 구독 검색을 사용하는 경우 Notebook 00은 이 세션을 사용하여 모델 API 키를 요청합니다.
+
+.JupyterLab의 워크숍 노트북과 선택된 Python 커널
+image::setup-workbench.png["워크숍 노트북과 Python 3.12 compulsory pizza 커널이 표시된 JupyterLab 파일 브라우저",link=self]
+
+ifdef::workbench_url[]
+{workbench_url}[Workbench를 직접 열 수도 있습니다,window=_blank].
+endif::[]
+
+제공받은 MaaS 키가 만료되면 Setup을 다시 실행하기 전에 단계 2.2에서 새 키를 입력하고 export합니다. 그러면 Demo App과 Workbench가 모두 업데이트됩니다.
+
+xref:kr/sandbox-01.adoc[Part 1 · SW Sandbox] 또는 xref:kr/guardrail-01.adoc[Part 2 · Guard Rail]로 계속 진행합니다.

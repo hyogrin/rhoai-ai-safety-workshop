@@ -3,7 +3,45 @@
 [#sandbox-04-kr]
 = 모듈 4 · 네트워크 접근 테스트
 
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:sandbox-04.adoc[영문 페이지]를 참고하세요.
-====
+승인된 주문과 여행 서비스 확인 요청을 상주 샌드박스에서 다시 실행합니다. 이 요청은 상주 에이전트에 전송되는 고정된 작업입니다. 모듈 2에서는 LLM이 자연어 프롬프트에서 도구를 선택하는 방식을 확인했습니다.
+
+== 데모 실행
+
+. *4 · [Pattern1] 네트워크 접근*([Pattern1] Network Access)을 엽니다. *상주 샌드박스에서 보낼 요청*(Requests from the resident sandbox)에서 입력을 확인합니다.
++
+** 피자 메뉴 — `GET /menu`.
+** 피자 결제 — 모듈 2에서 승인한 품목과 데모 카드 참조를 포함한 `POST /checkout`.
+** 여행 서비스 — 모듈 2에서 사용한 것과 동일한 확인 요청인 `GET /healthz`.
+. *네트워크 테스트*(Test network access)를 선택하고 *실행 근거*(Execution details)를 엽니다.
+
+== 결과 확인
+
+OpenShell은 메뉴 조회와 결제를 허용합니다. 동일한 승인 페이로드에 대해 영수증이 모듈 2와 일치합니다. 호스트에서는 여행 서비스가 응답했지만, OpenShell은 여행 서비스로의 연결을 차단합니다. 상주 에이전트 인스턴스 ID는 모듈 3과 일치합니다.
+
+image::sandbox-04-network-results.png["네트워크 테스트 요청, 일치하는 결제 영수증, 차단된 여행 서비스 연결",link=self]
+
+== Workbench에서 반복
+
+`notebooks/02_network_policy.ipynb` 를 실행합니다. 이 노트북은 승인된 주문 초안을 상주 샌드박스에 복사하고 영수증, 관찰된 여행 서비스 차단, 에이전트 식별 정보를 확인합니다.
+
+== Web Terminal에서 네트워크 결정 확인
+
+*SW Sandbox Demo* 에서 *네트워크 테스트*(Test network access)를 완료합니다. xref:kr/sandbox-03.adoc#verify-resident-kr[모듈 3]에서 기록한 상주 Sandbox의 보고서를 읽습니다.
+
+include::partial$kr/restore-terminal-vars.adoc[]
+
+[source,bash,role="execute"]
+----
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
+  jq -er '(.metadata.annotations["workshop.compulsory-pizza/check-network-result"] //
+      error("Network report missing. Run Test network access in Module 4 and check RESIDENT."))
+    | fromjson | .checks[]
+    | [.id, .outcome, .receipt, .outside_receipt, (.process.instance_id // .evidence)]
+    | map(select(. != null)) | join(" | ")'
+----
+
+`GET /menu` 요청에 대한 `menu_access | allowed` 를 찾습니다. `pizza_checkout` 행에는 샌드박스 영수증과 호스트 영수증이 나란히 표시됩니다. `travel_connection` 행에는 `blocked` 와 에이전트가 관찰한 연결 오류가 기록됩니다. `resident_agent` ID를 모듈 3과 비교합니다. 요청이 여행 서비스 Service에 도달하기 전에 차단되었으므로 차단 여부는 Sandbox 보고서로 확인합니다.
+
+image::sandbox-04-terminal-network-evidence.png["허용된 메뉴 요청, 일치하는 영수증, 거부된 여행 서비스 연결이 표시된 OpenShift Web Terminal",link=self]
+
+xref:kr/sandbox-05.adoc[모듈 5 · 파일 접근 테스트]로 계속 진행합니다.

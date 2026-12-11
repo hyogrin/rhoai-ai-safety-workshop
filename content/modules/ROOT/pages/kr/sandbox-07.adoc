@@ -3,7 +3,58 @@
 [#sandbox-07-kr]
 = 모듈 7 · 파일 읽기 위임
 
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:sandbox-07.adoc[영문 페이지]를 참고하세요.
-====
+동일한 읽기 전용 파일시스템 정책을 두 임시 에이전트에 적용합니다. 하나는 합성 고객 프로필을 읽고, 다른 하나는 쓰기 모드로 열기를 시도합니다.
+
+== 허용된 결과 확인
+
+. *7 · [Pattern2] 파일 읽기 위임*([Pattern2] Delegate a File Read)을 엽니다. `read_customer_profile` 입력과 대상 `/sandbox/customer-profile.json` 을 확인합니다.
+. *파일 읽기 작업 위임*(Delegate file read)을 선택합니다. 읽기가 *허용*(Allowed)되고 샌드박스가 삭제되었는지 확인합니다.
+
+image::sandbox-07-profile-result.png["허용된 읽기와 샌드박스 삭제가 표시된 Delegate reading the customer file 패널",link=self]
+
+== 차단된 결과 확인
+
+. *고객 파일 쓰기 시도*(Try writing to the customer file)에서 `write_customer_profile` 입력을 확인합니다. 에이전트는 바이트를 변경하지 않고 파일을 쓰기 모드로 열어 권한을 테스트합니다.
+. *파일 쓰기 차단 테스트*(Test write denial)를 선택합니다. 앱은 동일한 읽기 전용 정책으로 새 임시 에이전트를 시작합니다.
+. *차단*(Blocked)을 확인하고 *실행 근거*(Execution details)를 열어 파일시스템 오류 번호를 확인합니다. 임시 샌드박스가 삭제되었는지 확인합니다.
+
+image::sandbox-07-write-denied.png["차단 결과, 파일시스템 오류 번호, 샌드박스 삭제가 표시된 쓰기 접근 테스트 패널",link=self]
+
+== Workbench에서 반복
+
+`notebooks/04_policy_update.ipynb` 를 *Delegate a profile read* 부터 이어서 진행하고 *Test profile write access* 를 실행합니다. 파일 접근 결과를 모듈 5의 결과와 비교합니다.
+
+== Web Terminal에서 위임된 파일 접근과 정리 확인
+
+*SW Sandbox Demo* 에서 *파일 읽기 작업 위임*(Delegate file read)과 *파일 쓰기 차단 테스트*(Test write denial)를 실행하고 *허용*(Allowed)과 *차단*(Blocked)이 표시될 때까지 기다립니다. xref:kr/sandbox-03.adoc#verify-resident-kr[모듈 3]에서 기록한 상주 Sandbox에서 두 보고서를 읽습니다.
+
+include::partial$kr/restore-terminal-vars.adoc[]
+
+[source,bash,role="execute"]
+----
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND/$RESIDENT" -o json |
+  jq -er '.metadata.annotations
+    | (.["workshop.compulsory-pizza/grant-profile-result"] //
+       error("Read report missing. Run Delegate file read in Module 7.")),
+      (.["workshop.compulsory-pizza/check-delegated-profile-write-result"] //
+       error("Write report missing. Run Test write denial in Module 7."))
+    | fromjson | .checks[] | select(.id != "temporary_agent")
+    | [.id, .outcome, .evidence] | join(" | ")'
+----
+
+두 테스트가 완료된 후에도 명령이 결과 누락을 보고하면, `RESIDENT` 가 현재 데모 세션의 *샌드박스 상태*(Sandbox status)에 표시된 Sandbox 이름과 일치하는지 확인합니다. 첫 번째 작업이 프로필 읽기를 허용했고, 두 번째 작업이 `errno 13` 으로 쓰기 모드 열기 시도를 차단했는지 확인합니다. `deleted` 행에서 두 개의 `task-...` 이름을 복사하여 아래의 읽기 및 쓰기 자리 표시자를 바꿉니다. `default--` 접두사는 그대로 둡니다.
+
+[source,bash]
+----
+oc -n "$SHELL_NAMESPACE" get \
+  "$SANDBOX_KIND/default--task-READ_ID" "pod/default--task-READ_ID" \
+  "$SANDBOX_KIND/default--task-WRITE_ID" "pod/default--task-WRITE_ID"
+----
+
+각 Sandbox와 Pod에 대해 `NotFound` 가 표시되어야 합니다.
+
+image::sandbox-07-terminal-profile-evidence.png["파일 접근 결과와 두 임시 Sandbox 및 Pod 쌍이 모두 제거되었음을 확인하는 OpenShift Web Terminal",link=self]
+
+앱에서 *처음부터*(Start over)를 선택하기 전에 결과를 저장합니다. 이 작업은 브라우저 실행의 상주 Sandbox와 위에 표시된 보고서를 제거합니다.
+
+xref:kr/guardrail-01.adoc[Part 2 · Guard Rail]로 계속 진행합니다.

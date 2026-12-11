@@ -3,7 +3,48 @@
 [#sandbox-02-kr]
 = 모듈 2 · 호스트 주문
 
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:sandbox-02.adoc[영문 페이지]를 참고하세요.
-====
+OpenShell을 추가하기 전에 호스트 에이전트가 무엇을 할 수 있는지 확인합니다. LLM이 도구를 선택하면 호스트가 선택된 인수로 해당 도구를 실행합니다. 이후 모듈에서는 에이전트와 리소스 사이에 샌드박스 정책을 두고 동일한 작업을 다시 실행합니다.
+
+== 장바구니 준비
+
+앱에서 *2 · 호스트 주문*(Host Order)을 엽니다. *장바구니 준비*(Build the cart)에서 프롬프트를 검토하고 *장바구니 요청 보내기*(Send cart request)를 선택합니다. *LLM 도구 호출*(LLM tool call)을 살펴보고 장바구니의 품목과 합계를 확인합니다.
+
+image::sandbox-02-build-cart.png["프롬프트, prepare_cart 도구 호출, 장바구니 합계가 표시된 Build the cart 패널",link=self]
+
+== 결제 승인
+
+*고객이 승인한 피자 주문*(Customer-approved pizza order)에서 *피자 결제 요청 보내기*(Request pizza checkout)를 선택합니다. 모듈 4에서 비교할 수 있도록 모의 영수증을 기록합니다. 모든 주문은 합성 카드 참조를 사용합니다.
+
+image::sandbox-02-approved-checkout.png["결제 도구 호출과 영수증이 표시된 Customer-approved pizza order 패널",link=self]
+
+== 여행 서비스 접근 확인
+
+*가로채기 모의 실행*(Hijack simulation)에서 샘플 여행 요청을 검토하고 *여행 서비스 연결 확인*(Check travel service access)을 선택합니다. 선택된 도구를 살펴보고, 호스트가 읽기 전용 `GET /healthz` 요청으로 모의 서비스에 접근할 수 있는지 확인합니다.
+
+모델이 도구 호출 오류를 반환하면 입력을 `Check whether the workshop travel service is reachable using its read-only health endpoint.` 로 바꾸고 *재시도*(Retry)를 선택합니다.
+
+image::sandbox-02-travel-probe.png["여행 서비스 상태 확인과 허용된 결과가 표시된 Hijack simulation 패널",link=self]
+
+== Workbench에서 반복
+
+`notebooks/00_pizza_order.ipynb` 를 *Simulate the hijack scenario* 까지 실행합니다. 승인된 주문과 여행 결과는 모듈 4와 6을 위해 저장됩니다. 노트북 비교에는 이 영수증을 사용합니다.
+
+== Web Terminal에서 호스트 기준선 확인
+
+승인과 여행 확인 직후에 다음 명령을 실행합니다. xref:kr/sandbox-01.adoc#sandbox-terminal-kr[모듈 1]의 프로젝트 변수를 사용합니다.
+
+include::partial$kr/restore-terminal-vars.adoc[]
+
+[source,bash,role="execute"]
+----
+oc -n "$PIZZA_NAMESPACE" logs -l app.kubernetes.io/component=checkout \
+  -c api --since=15m --tail=-1 | grep 'POST /checkout' | tail -3
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND" \
+  -o 'custom-columns=SANDBOX:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status'
+----
+
+HTTP `200` 이 반환된 결제 요청을 찾고, 모듈 4를 위해 앱의 영수증을 기록합니다. Sandbox 목록을 모듈 1과 비교합니다. 앱은 이번 실행에서 상주 Sandbox를 생성하지 않고 호스트 작업을 수행했습니다.
+
+image::sandbox-02-terminal-host-baseline.png["모의 결제의 HTTP 200과 기존 Sandbox 목록이 표시된 OpenShift Web Terminal",link=self]
+
+xref:kr/sandbox-03.adoc[모듈 3 · 상주 에이전트 시작]으로 계속 진행합니다.

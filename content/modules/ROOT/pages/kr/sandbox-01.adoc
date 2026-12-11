@@ -3,7 +3,58 @@
 [#sandbox-01-kr]
 = 모듈 1: 소개 - SW 샌드박스란
 
-[NOTE]
-====
-한국어 번역을 준비 중입니다. 지금은 xref:sandbox-01.adoc[영문 페이지]를 참고하세요.
-====
+소프트웨어 샌드박스는 제한된 권한으로 프로그램을 실행하는 격리된 런타임입니다. 에이전트는 다양한 작업을 추론할 수 있지만, 에이전트 프로세스는 샌드박스 정책이 허용하는 작업만 실행할 수 있습니다. 이 경계는 프로세스가 파일에 접근하거나, 연결을 열거나, 다른 프로세스를 시작할 때 적용됩니다.
+
+== OpenShell이 에이전트를 격리하는 방식
+
+OpenShell은 샌드박스 감독자(supervisor) 아래에서 에이전트를 실행합니다. 이 워크숍에서 정책은 에이전트가 접근할 수 있는 서비스와 읽거나 쓸 수 있는 경로를 제한합니다. 정책은 개별 HTTP 메서드와 경로 단위로 허용할 수 있으므로, 피자 결제를 제출하는 권한을 해당 서비스의 모든 엔드포인트에 접근하는 권한보다 좁게 설정할 수 있습니다.
+
+image::openshell-sandbox-architecture.png["OpenShell 게이트웨이가 샌드박스 수명 주기를 관리하고 감독자가 피자 API, 여행 API, 로컬 파일에 대한 접근을 통제하는 구조",link=self]
+
+도구 호출과 샌드박스 결정은 서로 다른 질문에 답합니다. 모델이 도구를 선택하면 작업과 인수를 제안합니다. 도구가 실행되면 OpenShell은 해당 작업을 시도하는 프로세스에 정책을 적용합니다. 실습을 진행하면서 두 결정을 비교합니다.
+
+== 이 워크숍의 두 가지 샌드박스 패턴
+
+* *상주 에이전트(Resident agent).* 하나의 샌드박스에서 PizzaAgent를 시작합니다. 네트워크 및 파일시스템 권한을 확인하면서 동일한 인스턴스에 반복적으로 요청을 보냅니다.
+* *임시 에이전트(Temporary agent).* 하나의 작업을 해당 작업용 정책이 적용된 새 샌드박스에 위임합니다. 호스트는 결과를 받고 임시 샌드박스가 삭제되었는지 확인합니다.
+
+[#sandbox-terminal-kr]
+== Web Terminal에서 OpenShell 게이트웨이 확인
+
+OpenShift 콘솔에서 *Web Terminal* 을 엽니다. Setup ConfigMap에서 워크숍 프로젝트 이름을 읽고, Part 1 동안 이 터미널을 열어 둡니다. 강사의 로컬 설치 환경에서는 이 두 변수를 로컬 설치의 피자 프로젝트 이름과 OpenShell 프로젝트 이름으로 설정합니다.
+
+[source,bash,role="execute"]
+----
+PARTICIPANT=$(oc whoami)
+SETUP_CONFIGMAP="ai-safety-setup-$PARTICIPANT"
+SETUP_NAMESPACE=${WORKSHOP_SETUP_NAMESPACE:-$PARTICIPANT}
+PIZZA_NAMESPACE=$(oc -n "$SETUP_NAMESPACE" get cm "$SETUP_CONFIGMAP" -o jsonpath='{.data.workshopNamespace}')
+SHELL_NAMESPACE=$(oc -n "$SETUP_NAMESPACE" get cm "$SETUP_CONFIGMAP" -o jsonpath='{.data.openshellNamespace}')
+----
+
+브라우저 작업을 시작하기 전에 게이트웨이 Pod와 Sandbox 리소스를 조회합니다.
+
+[source,bash,role="execute"]
+----
+SANDBOX_KIND=sandboxes.agents.x-k8s.io
+oc -n "$SHELL_NAMESPACE" get pods -l app.kubernetes.io/name=openshell
+oc -n "$SHELL_NAMESPACE" get "$SANDBOX_KIND" \
+  -o 'custom-columns=SANDBOX:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status'
+----
+
+게이트웨이 Pod가 `Running` 이고 ready 상태인지 확인합니다. 현재 Sandbox 이름을 기록합니다. 새 참가자 프로젝트에서는 목록이 비어 있을 수 있습니다. `default--pizza-order` 와 같은 기존 Workbench 샌드박스가 표시될 수도 있습니다.
+
+image::img-openshellgateway.png["openshell-0 게이트웨이 Pod가 Running 및 1/1 ready이고 Sandbox 목록이 비어 있는 OpenShift Web Terminal",link=self]
+
+== 데모 열기
+
+. xref:kr/setup.adoc[워크숍 설정]을 완료하고 Showroom에서 *SW Sandbox Demo* 를 엽니다. 메시지가 표시되면 워크숍 계정으로 로그인합니다.
+. *1 · 소개*(Introduction)에서 실습 흐름을 확인합니다. *데모 시작*(Start the demo)을 선택하여 *2 · 호스트 주문*(Host Order)을 엽니다.
+
+image::img-pizzaagent-startflow.png["일곱 개의 워크숍 모듈 목록과 강조 표시된 Start the demo 버튼이 있는 PizzaAgent 데모 소개 화면",link=self]
+
+Part 1을 진행하는 동안 동일한 데모 세션을 사용해야 영수증을 비교하고 각 작업을 처리한 에이전트를 식별할 수 있습니다. 실습의 모든 주문과 고객 기록은 합성 데이터입니다.
+
+자세한 내용은 https://docs.nvidia.com/openshell/v0.1.9/how-it-works/sandboxes/overview[OpenShell 샌드박스 가이드]와 https://developers.redhat.com/articles/2026/05/14/every-layer-counts-defense-depth-ai-agents-red-hat-ai[Red Hat AI 심층 방어(defense-in-depth) 개요]를 참고하십시오.
+
+xref:kr/sandbox-02.adoc[모듈 2 · 호스트 주문]으로 계속 진행합니다.
