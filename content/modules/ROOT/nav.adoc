@@ -12,7 +12,7 @@
 
 .Part 2 · Guard Rail
 * xref:guardrail-01.adoc[Module 1: Introduction - What is Guard Rail in AI]
-* xref:guardrail-02.adoc[Module 2 · Set up NeMo Guardrails]
+* xref:guardrail-02.adoc[Module 2 · Set up NeMo Guardrails and register policies]
 * xref:guardrail-03.adoc[Module 3 · Test regex and revise the Nemotron prompt]
 * xref:guardrail-04.adoc[Module 4 · Benchmark Nemotron on K-MHaS]
 * xref:guardrail-05.adoc[Module 5 · Review the reports]
@@ -31,7 +31,7 @@
 ** xref:kr/sandbox-07.adoc[모듈 7 · 파일 읽기 위임]
 * 파트 2 · 가드레일
 ** xref:kr/guardrail-01.adoc[모듈 1: 소개 - AI 가드레일이란]
-** xref:kr/guardrail-02.adoc[모듈 2 · NeMo Guardrails 설정]
+** xref:kr/guardrail-02.adoc[모듈 2 · NeMo Guardrails 설정 및 정책 등록]
 ** xref:kr/guardrail-03.adoc[모듈 3 · 정규식 테스트 및 Nemotron 프롬프트 수정]
 ** xref:kr/guardrail-04.adoc[모듈 4 · K-MHaS로 Nemotron 벤치마크]
 ** xref:kr/guardrail-05.adoc[모듈 5 · 보고서 검토]

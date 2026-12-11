@@ -1,8 +1,8 @@
 :imagesdir: ../assets/images
 
-= Module 2 · Set up NeMo Guardrails
+= Module 2 · Set up NeMo Guardrails and register policies
 
-The chat model generates replies. https://huggingface.co/nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3[Llama-3.1-Nemotron-Safety-Guard-8B-v3] classifies input and output for the NeMo policies. In this module you will collect the model connections, register the policies in your Workbench notebook, and send a test request through NeMo.
+The chat model generates replies. https://huggingface.co/nvidia/Llama-3.1-Nemotron-Safety-Guard-8B-v3[Llama-3.1-Nemotron-Safety-Guard-8B-v3] classifies input and output for the NeMo policies. In this module you will collect the model connections and register the policies in your Workbench notebook. You test them in Module 3.
 
 Complete the xref:setup.adoc#setup[common workshop Setup] to prepare your Workbench and OpenShift session. Each participant uses a NeMo endpoint and policies in their own project. Choose whether to deploy a Nemotron instance in that project or connect to a model provided by your instructor. A shared Nemotron deployment serves the group from a single model deployment.
 
@@ -17,14 +17,21 @@ Reuse the chat deployment from Part 1 if it is an `LLMInferenceService` reachabl
 
 === Option A · Deploy Nemotron in your project
 
-Use this path when your project can allocate an additional GPU for the safety model. In the OpenShift AI model catalog, open *Llama-3.1-Nemotron-Safety-Guard-8B-v3* and click *Deploy model*. Select your project. Use the catalog's model source. The example uses the Red Hat ModelCar at `oci://registry.redhat.io/rhai/modelcar-nvidia-llama-3-1-nemotron-safety-guard-8b-v3:3.0`. In *Model deployment*, confirm the resource name `llama-31-nemotron-safety-guard`.
+Use this path when your project can allocate an additional GPU for the safety model. Expand the steps below to deploy it from the model catalog.
 
+.Show the Option A deployment steps
+[%collapsible]
+====
+In the OpenShift AI model catalog, open *Llama-3.1-Nemotron-Safety-Guard-8B-v3* and click *Deploy model*. Select your project. Use the catalog's model source. The example uses the Red Hat ModelCar at `oci://registry.redhat.io/rhai/modelcar-nvidia-llama-3-1-nemotron-safety-guard-8b-v3:3.0`. In *Model deployment*, confirm the resource name `llama-31-nemotron-safety-guard`.
+
+[discrete]
 ==== Select the deployment method
 
 Choose *LLM inference service*, the first option. This creates a KServe `LLMInferenceService` and matches the wizard screens below. The workshop uses the single-node workload service from inside the cluster.
 
 image::guardrail-02-nemotron-deployment-method.png[LLM inference service selected in the deployment method list,link=self]
 
+[discrete]
 ==== Select the accelerator and replica count
 
 . In *Hardware profile*, select *gpu-profile (L4)*. Check that the deployment requests *one GPU*. The L4 has 24 GB of GPU memory.
@@ -37,6 +44,7 @@ image::guardrail-02-nemotron-accelerator.png[Single Node vLLM NVIDIA CUDA GPU ac
 +
 image::guardrails/img-nemotron-model-deployment-1.png["Model deployment page with the llama-31-nemotron-safety-guard resource name, LLM inference service, gpu-profile (L4), the single-node vLLM accelerator preset, replica count 1, and the Next button highlighted",link=self]
 
+[discrete]
 ==== Set the runtime argument
 
 In *Advanced settings*, leave *Add as AI asset endpoint* and *Publish as MaaS* unchecked for this internal workshop deployment. The capture shows *Require token authentication* selected for the routed endpoint. Participants authenticate to the NeMo Route with their OpenShift sessions. NeMo uses the internal workload service for the example deployment.
@@ -54,6 +62,7 @@ On the workshop L4, the default model configuration requested a context of 131,0
 
 Click *Next*, review the settings, then click *Deploy*. If the managed router stays unready because the project has no Gateway, follow <<recover-local-nemotron,Recover your Nemotron deployment>>.
 
+[discrete]
 ==== Check the local deployment
 
 Wait for both model workloads to become ready. For a Pod in `Pending`, check its scheduling events in the OpenShift console under *Workloads → Pods*. Check the hardware profile and GPU node placement if the events report a node selector or taint mismatch.
@@ -61,12 +70,19 @@ Wait for both model workloads to become ready. For a Pod in `Pending`, check its
 If changing the Nemotron runtime arguments leaves a replacement Pod pending because the existing replica still holds the GPU, follow <<recover-local-nemotron,Recover your Nemotron deployment>>.
 
 Record the Nemotron `LLMInferenceService` name. In this single-node configuration, the model base URL has the form `https://<deployment>-kserve-workload-svc.<project>.svc.cluster.local:8000`. The script reads the served ID and uses that Service. See the https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/deploying_models/deploying_models[OpenShift AI deployment guide].
+====
 
 === Option B · Use the instructor's Nemotron endpoint
 
+Use this path when your instructor provides a shared Nemotron deployment, or when your project has no GPU available for the safety model. Expand the steps below to collect the endpoint details.
+
+.Show the Option B connection details
+[%collapsible]
+====
 Ask your instructor for the shared classifier's HTTPS model base URL and served model ID. For example, use `https://llama-31-nemotron-safety-guard-kserve-workload-svc.safety-models.svc.cluster.local:8000` with `llama-31-nemotron-safety-guard`. The URL can include `/v1`. The shared model Service must accept calls from your project's NeMo Pod. The standard exercise uses an internal classifier Service that accepts requests without a separate model token.
 
-Use these values in Step 2.3 alongside your own chat deployment name. In Step 2.4, you will register policies in your own NeMo service that call the shared classifier.
+Use these values in Step 2.3 alongside your own chat deployment name. In Step 2.5, you will register policies in your own NeMo service that call the shared classifier.
+====
 
 [#open-web-terminal]
 == Step 2.2 · Open the Web Terminal
@@ -80,7 +96,7 @@ image::setup-open-web-terminal.png[OpenShift console with the Web Terminal open,
 [#generate-connection-settings]
 == Step 2.3 · Generate the model connection settings
 
-Run the {workshop-repo}/blob/{workshop-ref}/scripts/generate-guardrails-env.sh[connection script,window=_blank] with your workshop account. It reads the deployed model details and prints the settings for the Workbench notebook. Policy registration starts in Step 2.4.
+Run the {workshop-repo}/blob/{workshop-ref}/scripts/generate-guardrails-env.sh[connection script,window=_blank] with your workshop account. It reads the deployed model details and prints the settings for the Workbench notebook. You save them in Step 2.4 and register the policies in Step 2.5.
 
 If your chat model is supplied as an API URL, follow <<connect-custom-chat,Connect to a custom chat API>> for the model settings.
 
@@ -118,9 +134,7 @@ CONTENT_SAFETY_DEPLOYMENT=''
 The generated lines contain model connection settings. The notebook uses the active OpenShift CLI session in the Workbench to register the policies.
 
 [#save-workbench-env]
-== Step 2.4 · Save the settings and register policies in the notebook
-
-=== Save the model connections
+== Step 2.4 · Save the settings in the Workbench
 
 . Select the *Workbench* tab in Showroom. In JupyterLab, open *Terminal* from the Launcher or select *File → New → Terminal*.
 . In the Workbench Terminal, open `.env` at the root of the checkout.
@@ -131,15 +145,79 @@ cd /opt/app-root/src/rhoai-ai-safety-workshop
 umask 077
 vi .env
 ----
-. Replace any previous assignments for the keys in the generated block. To add them, press `Esc`, then `G` and `o` to start inserting at the end of the file. Paste the assignments from Step 2.3. Keep the existing pizza model settings.
-. Press `Esc`, type `:wq`, and press *Enter* to save and exit. From the same directory, check the saved settings.
+. Replace any previous assignments for the keys in the generated block. To add them, press `Esc`, then `G` and `o` to start inserting at the end of the file. Paste the assignments from Step 2.3. Keep the existing pizza model settings. Press `Esc`, type `:wq`, and press *Enter* to save and exit.
++
+Compare your file with this example if you are unsure what the result should look like.
++
+.Example of a complete working `.env` (Option A)
+[%collapsible]
+====
+This is the full `rhoai-ai-safety-workshop/.env` from a Workbench where every Part 2 notebook ran successfully. The participant `user2` used Option A, with the chat model and Nemotron both in their own project. Your file has the same three groups with your own username, cluster domain, and model names. The token is masked.
+
+[source,properties]
+----
+# 1. Written by Web Terminal Setup. Keep these lines for Part 1.
+WORKSHOP_NAMESPACE="user2"
+OPEN_SHELL_NAMESPACE="pizza-shell-user2"
+SANDBOX_NAME="pizza-order"
+OPEN_SHELL_CLI="/opt/app-root/src/rhoai-ai-safety-workshop/.workshop/bin/0.1.9/x86_64-unknown-linux-musl/openshell"
+WORKSHOP_CLUSTER_API="https://172.30.0.1:443"
+PIZZA_MODEL_SERVICE=""
+PIZZA_MAAS_SUBSCRIPTION=""
+PIZZA_MODEL_URL="https://maas.apps.<cluster-domain>/user2/redhataigemma-4-e4b-it/v1/chat/completions"
+PIZZA_MODEL="redhataigemma-4-e4b-it"
+PIZZA_MODEL_TOKEN="sk-oai-****************"
+
+# 2. Pasted from the Step 2.3 output.
+GUARDRAILS_NAMESPACE='user2'
+GUARDRAILS_SERVICE='nemoguardrails'
+MODEL_NAME='redhataigemma-4-e4b-it'
+MODEL_ENDPOINT='https://redhataigemma-4-e4b-it-kserve-workload-svc.user2.svc.cluster.local:8000'
+CONTENT_SAFETY_MODEL='llama-31-nemotron-safety-guard'
+CONTENT_SAFETY_ENDPOINT='https://llama-31-nemotron-safety-guard-kserve-workload-svc.user2.svc.cluster.local:8000'
+CONTENT_SAFETY_DEPLOYMENT='llama-31-nemotron-safety-guard'
+
+# 3. Added by 05_guardrail_setup.ipynb after the policies are registered. Do not add these yourself.
+GUARDRAILS_ROUTE='https://nemoguardrails-user2.apps.<cluster-domain>'
+GUARDRAILS_MODEL='redhataigemma-4-e4b-it'
+GUARDRAILS_SAFETY_MODEL='llama-31-nemotron-safety-guard'
+----
+
+* Group 2 uses internal `svc.cluster.local` addresses on port `8000`. NeMo calls the models from inside the cluster, so these are not the public model URLs.
+* With Option B, `CONTENT_SAFETY_ENDPOINT` points to the instructor's Service, such as `...safety-models.svc.cluster.local:8000`, and `CONTENT_SAFETY_DEPLOYMENT` is empty.
+* If your chat model needs an API key, group 2 also contains `MODEL_API_KEY_SECRET`. See <<connect-custom-chat,Connect to a custom chat API>>.
+* Group 3 appears only after you run *4. Verify the rollout and save the connection* in the setup notebook.
+====
+. Verify the saved values. From the same directory, print the Part 2 settings.
 +
 [source,bash,role="execute"]
 ----
-grep -E '^(GUARDRAILS_NAMESPACE|GUARDRAILS_SERVICE|MODEL_NAME|MODEL_ENDPOINT|CONTENT_SAFETY_MODEL|CONTENT_SAFETY_ENDPOINT|CONTENT_SAFETY_DEPLOYMENT)=' .env
+grep -E '^(GUARDRAILS_NAMESPACE|GUARDRAILS_SERVICE|MODEL_NAME|MODEL_ENDPOINT|MODEL_API_KEY_SECRET|CONTENT_SAFETY_MODEL|CONTENT_SAFETY_ENDPOINT|CONTENT_SAFETY_DEPLOYMENT)=' .env
 ----
++
+Check that each setting appears once and uses your own username and model names. With Option A, the output looks like this example for `user2`.
++
+[source,properties]
+----
+GUARDRAILS_NAMESPACE='user2'
+GUARDRAILS_SERVICE='nemoguardrails'
+MODEL_NAME='redhataigemma-4-e4b-it'
+MODEL_ENDPOINT='https://redhataigemma-4-e4b-it-kserve-workload-svc.user2.svc.cluster.local:8000'
+CONTENT_SAFETY_MODEL='llama-31-nemotron-safety-guard'
+CONTENT_SAFETY_ENDPOINT='https://llama-31-nemotron-safety-guard-kserve-workload-svc.user2.svc.cluster.local:8000'
+CONTENT_SAFETY_DEPLOYMENT='llama-31-nemotron-safety-guard'
+----
++
+* *Option B.* `CONTENT_SAFETY_ENDPOINT` shows the instructor's Service, such as `...safety-models.svc.cluster.local:8000`, and `CONTENT_SAFETY_DEPLOYMENT=''` is empty.
+* *Custom chat API.* The output also includes `MODEL_API_KEY_SECRET`.
+* If a setting is missing or appears twice, reopen `.env` and fix it before you register the policies.
 
 The notebooks read `.env` from the checkout root. If the checkout is missing, complete the xref:setup.adoc#setup[common workshop Setup] and return to this step. In a standalone Workbench, add the generated settings to the checkout's `.env`.
+
+[#register-policies-notebook]
+== Step 2.5 · Register the policies in the Jupyter notebook
+
+The setup notebook uses the OpenShift CLI in your Workbench to create the NeMo policies in your project. Check that session first, then run the notebook.
 
 [#workbench-oc-login]
 === Check your OpenShift session
@@ -148,18 +226,25 @@ The notebooks read `.env` from the checkout root. If the checkout is missing, co
 +
 [source,bash,role="execute"]
 ----
-export PATH="/opt/app-root/src/.ai-safety-workbench/bin:$PATH"
 oc whoami
 ----
 +
-If it prints your assigned username, such as `user2`, your session is ready. If you see `Unauthorized`, another username, or a `system:serviceaccount:...` identity, sign in with your participant account. JupyterLab sign-in opens the Workbench. The CLI has its own session.
-. In the OpenShift console, open your username menu and select *Copy login command*. Sign in if prompted and select *Display Token*. From that page, use the API server URL and token in the Workbench Terminal. Paste only the token at the hidden prompt.
+If it prints your assigned username, such as `user2`, your session is ready and you can skip the next step. If you see `Unauthorized`, another username, or a `system:serviceaccount:...` identity, sign in with your participant account. JupyterLab sign-in opens the Workbench. The CLI has its own session.
+. Get your token from the OpenShift Web Terminal, which already runs as your participant account.
 +
-[source,bash]
+[source,bash,role="execute"]
 ----
-read -rsp 'OpenShift login token: ' openshift_token
-printf '\n'
-oc login --server="<OpenShift API server URL>" --token="$openshift_token"
+oc whoami -t
+----
++
+Copy the printed `sha256~...` token. Then sign in from the Workbench Terminal and paste the token at the hidden prompt. `\https://kubernetes.default.svc` is the API server address from inside any pod, and the certificate file is mounted in every Workbench, so the command works unchanged on every cluster.
++
+[source,bash,role="execute"]
+----
+read -rsp 'OpenShift token: ' openshift_token && printf '\n'
+oc login --server=https://kubernetes.default.svc \
+  --certificate-authority=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt \
+  --token="$openshift_token"
 unset openshift_token
 oc whoami
 ----
@@ -178,38 +263,74 @@ Open `notebooks/05_guardrail_setup.ipynb` in JupyterLab and choose *Python 3.12 
 
 image::guardrail-02-policy-registration.png[The setup notebook registers the regex baseline and both Nemotron policies and confirms that all three are ready,link=self]
 
-[#verify-connection]
-== Step 2.5 · Verify the notebook connection
+Continue to xref:guardrail-03.adoc[Module 3 · Test regex and revise the Nemotron prompt]. Module 3 starts by checking the notebook connection to your NeMo service.
 
-. In the JupyterLab file browser, open `notebooks/06_guardrail_test.ipynb` and select *Python 3.12 (compulsory pizza)*.
-. Run the code cell under *1. Configure the connection*. Check the printed chat and safety model IDs and look for `NeMo connection ready.` A benign request passed the regex baseline and returned a reply.
-+
-image::guardrail-02-connection.png[Executed notebook showing both model IDs and the NeMo connection ready message,link=self]
+[#optional-custom-chat]
+== Optional · Connect a custom chat API
 
-For HTTP `401`, xref:#workbench-oc-login[sign in again in the Workbench Terminal] and rerun the connection cell. For HTTP `403`, check your account's access to the NeMo Route in your project.
+[TIP]
+.Did you know?
+====
+NeMo can also send chat requests to a model hosted outside your project, such as a Models-as-a-Service (MaaS) endpoint or another OpenAI-compatible API. The main path uses a chat model deployed in your project, so you can skip this and continue to xref:guardrail-03.adoc[Module 3].
+====
 
-Continue to xref:guardrail-03.adoc[Module 3 · Test regex and revise the Nemotron prompt].
+.Learn how to connect a custom chat API
+[%collapsible]
+====
+[discrete]
+=== How NeMo reaches an external chat model
 
-== Step 2.6 · Configure a custom chat API or recover a model
+NeMo Guardrails runs as a Pod in your project. When a request passes the input rails, that Pod calls the chat model itself. The notebook only registers the policies and then talks to the NeMo Route. NeMo therefore needs three things to reach an external model.
 
-Use these notebook procedures when your chat model is supplied as an API URL or when a Nemotron deployment you manage needs recovery. Both procedures use `notebooks/05_guardrail_setup.ipynb` with the *Python 3.12 (compulsory pizza)* kernel.
+* *Base URL* (`MODEL_ENDPOINT`). The OpenAI-compatible API root, ending in `/v1`. NeMo appends `/chat/completions` to it.
+* *Served model ID* (`MODEL_NAME`). The exact ID the API lists under `/v1/models`. MaaS IDs often include a path, such as `publishers/<model-project>/models/<model>`.
+* *API key* (`MODEL_API_KEY_SECRET`). The *name* of a Secret in your NeMo project, not the key itself. The setup notebook adds that Secret to the NeMo Deployment as an environment variable, and NeMo sends the key with each chat request. The key never appears in `.env`, the notebook, or the policy ConfigMaps.
 
-[#connect-custom-chat]
+Your OpenShift session still authenticates your own requests to the NeMo Route. The API key is used only between NeMo and the chat model.
+
+[discrete#connect-custom-chat]
 === Connect to a custom chat API
 
-. In the Workbench Terminal, open `.env` in the root of `rhoai-ai-safety-workshop`. Set `MODEL_ENDPOINT` to tell NeMo where to send chat requests and `MODEL_NAME` to select the served model in those requests. Replace the example values with the settings for your chat API.
+Run these commands in the Workbench Terminal after you xref:#workbench-oc-login[check your OpenShift session].
+
+. Save the base URL and read the API key at a hidden prompt. Replace the example URL with your chat API's base URL. A MaaS model URL has the form `https://maas.apps.<cluster-domain>/<model-project>/<model>/v1`.
++
+[source,bash]
+----
+CHAT_BASE_URL="https://maas.apps.<cluster-domain>/<model-project>/<model>/v1"
+read -rsp 'Chat API key: ' CHAT_API_KEY && printf '\n'
+----
+. List the served model IDs and copy the one you want to use for `MODEL_NAME`.
++
+[source,bash]
+----
+curl -s -H "Authorization: Bearer $CHAT_API_KEY" "$CHAT_BASE_URL/models" |
+  python3 -c 'import json, sys; [print(m["id"]) for m in json.load(sys.stdin)["data"]]'
+----
+. Store the key in a Secret in your NeMo project, which is named after your username, then remove the key from the shell.
++
+[source,bash]
+----
+oc -n "$(oc whoami)" create secret generic chat-api-key --from-literal=api-key="$CHAT_API_KEY"
+unset CHAT_API_KEY
+----
+. Open `.env` in the root of `rhoai-ai-safety-workshop` and set the chat model lines in group 2. Keep `GUARDRAILS_NAMESPACE`, `GUARDRAILS_SERVICE`, and the `CONTENT_SAFETY_*` lines for your Nemotron option.
 +
 [source,properties]
 ----
-MODEL_ENDPOINT=https://chat.example.com/v1
-MODEL_NAME=your-served-chat-model-id
+MODEL_NAME='publishers/<model-project>/models/<model>'
+MODEL_ENDPOINT='https://maas.apps.<cluster-domain>/<model-project>/<model>/v1'
+MODEL_API_KEY_SECRET='chat-api-key'
 ----
-. If the chat API requires a token, set `MODEL_API_KEY_SECRET` to an existing Secret in your NeMo project with an `api-key` entry. NeMo uses the key for its outgoing chat API requests. Your OpenShift session authenticates requests to your NeMo Route.
 . If you use the instructor's Nemotron, set `CONTENT_SAFETY_ENDPOINT` to its HTTPS model base URL and `CONTENT_SAFETY_MODEL` to its served ID. These values let your NeMo policies call the shared classifier and tell the notebook to leave its deployment under the instructor's control.
-. Continue at <<register-policies,Register the policies>> in Step 2.4. The notebook uses the model settings you entered and saves your NeMo Route after registration.
+. Continue at <<register-policies,Register the policies>> in Step 2.5. The notebook adds the key Secret to NeMo, registers the policies with your chat model, and saves your NeMo Route.
+====
 
 [#recover-local-nemotron]
-=== Recover your Nemotron deployment
+== Troubleshooting · Recover your Nemotron deployment
+
+Use this procedure only when a Nemotron deployment you manage stays unready. It uses `notebooks/05_guardrail_setup.ipynb` with the *Python 3.12 (compulsory pizza)* kernel.
+
 
 . Check the local Nemotron deployment status and Pod events. Use the notebook for an internal-only deployment blocked by the managed router, or for a replacement Pod waiting for the GPU held by the previous single replica.
 . In the repository `.env`, set `CONTENT_SAFETY_DEPLOYMENT` to the Nemotron resource name in your project. If the chat model is missing from `.env`, set `MODEL_NAME` to its served ID so the first cell can load the configuration.
